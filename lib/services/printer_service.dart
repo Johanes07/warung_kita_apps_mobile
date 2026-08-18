@@ -107,8 +107,7 @@ class PrinterService extends ChangeNotifier {
       // Header
       printer.printNewLine();
       printer.printCustom("TOKO RIZKI", 3, 1);
-      printer.printCustom("Jl. Contoh No. 123", 1, 1);
-      printer.printCustom("Telp: 08123456789", 1, 1);
+      printer.printCustom("Telp: 0813-8155-8027", 1, 1);
       printer.printCustom("================================", 1, 1);
 
       // Transaction Info
@@ -145,8 +144,9 @@ class PrinterService extends ChangeNotifier {
 
       printer.printCustom("================================", 1, 1);
 
-      // Total
-      printer.printCustom("TOTAL: Rp ${_formatNumber(totalAmount)}", 2, 1);
+      // Total (dipisah label & nominal biar ga wrap saat nominal besar)
+      printer.printCustom("TOTAL", 1, 1);
+      printer.printCustom("Rp ${_formatNumber(totalAmount)}", 2, 1);
 
       // Payment Info
       printer.printCustom("--------------------------------", 1, 1);
@@ -160,6 +160,9 @@ class PrinterService extends ChangeNotifier {
       printer.printCustom("================================", 1, 1);
       printer.printCustom("Terima Kasih", 2, 1);
       printer.printCustom("Selamat Berbelanja Kembali", 1, 1);
+      printer.printNewLine();
+      printer.printCustom("Barang yang dibeli,", 1, 1);
+      printer.printCustom("tidak dapat dikembalikan", 1, 1);
       printer.printNewLine();
       printer.printNewLine();
       printer.printNewLine();
