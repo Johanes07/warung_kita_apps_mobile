@@ -33,7 +33,7 @@ class _LoginScreenState extends State<LoginScreen> {
 
     // Validasi input
     if (username.isEmpty || password.isEmpty) {
-      showWarungToast(
+      showWarungFeedbackSheet(
         context,
         title: 'Data belum lengkap',
         description: 'Username dan password harus diisi!',
@@ -66,15 +66,13 @@ class _LoginScreenState extends State<LoginScreen> {
         final int userId = result.first['id'] as int;
 
         if (mounted) {
-          showWarungToast(
+          await showWarungFeedbackSheet(
             context,
             title: 'Login berhasil!',
             description: 'Selamat datang kembali di Warung Kita.',
             type: WarungToastType.success,
+            buttonText: 'Masuk ke Beranda',
           );
-        }
-
-        Future.delayed(const Duration(seconds: 1), () {
           if (mounted) {
             Navigator.pushReplacement(
               context,
@@ -83,10 +81,10 @@ class _LoginScreenState extends State<LoginScreen> {
               ),
             );
           }
-        });
+        }
       } else {
         if (mounted) {
-          showWarungToast(
+          showWarungFeedbackSheet(
             context,
             title: 'Login gagal',
             description: 'Username atau password salah.',
@@ -99,7 +97,7 @@ class _LoginScreenState extends State<LoginScreen> {
         _isLoading = false;
       });
       if (mounted) {
-        showWarungToast(
+        showWarungFeedbackSheet(
           context,
           title: 'Terjadi kesalahan',
           description: '$e',

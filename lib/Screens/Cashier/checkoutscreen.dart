@@ -82,7 +82,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
 
   Future<void> _processCheckout() async {
     if (paymentMethod == 'cash' && cashReceived < widget.totalAmount) {
-      showWarungToast(
+      showWarungFeedbackSheet(
         context,
         title: 'Pembayaran kurang',
         description: 'Uang yang diterima kurang dari total belanja.',
@@ -219,7 +219,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     } catch (e) {
       setState(() => isProcessing = false);
       if (mounted) {
-        showWarungToast(
+        showWarungFeedbackSheet(
           context,
           title: 'Terjadi kesalahan',
           description: '$e',
@@ -647,7 +647,7 @@ class _ReceiptPreviewDialogState extends State<_ReceiptPreviewDialog> {
 
   Future<void> _printReceipt() async {
     if (!widget.printerService.connected) {
-      showWarungToast(
+      showWarungFeedbackSheet(
         context,
         title: 'Printer belum terhubung',
         description: 'Hubungkan printer di menu Home terlebih dahulu.',
@@ -670,15 +670,16 @@ class _ReceiptPreviewDialogState extends State<_ReceiptPreviewDialog> {
       );
 
       if (mounted) {
-        showWarungToast(
+        showWarungFeedbackSheet(
           context,
           title: 'Struk berhasil dicetak!',
+          description: 'Transaksi selesai dan struk sudah dikirim ke printer.',
           type: WarungToastType.success,
         );
       }
     } catch (e) {
       if (mounted) {
-        showWarungToast(
+        showWarungFeedbackSheet(
           context,
           title: 'Gagal mencetak',
           description: '$e',

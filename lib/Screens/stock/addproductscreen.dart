@@ -745,12 +745,11 @@ class _AddProductScreenState extends State<AddProductScreen> {
               'Barcode satuan alternatif sudah digunakan. Gunakan barcode lain.';
         }
 
-        showWarungToast(
+        showWarungFeedbackSheet(
           context,
           title: 'Gagal menyimpan produk',
           description: errorMessage,
           type: WarungToastType.error,
-          duration: const Duration(seconds: 4),
         );
       }
     } finally {

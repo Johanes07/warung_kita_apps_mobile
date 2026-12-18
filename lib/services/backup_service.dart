@@ -118,20 +118,19 @@ class BackupService {
       await File(backupPath).writeAsBytes(zipBytes);
 
       if (context.mounted) {
-        showWarungToast(
+        showWarungFeedbackSheet(
           context,
           title: 'Backup berhasil!',
           description:
               'Database & $photoCount foto disimpan ke ${backupDir.path}',
           type: WarungToastType.success,
-          duration: const Duration(seconds: 5),
         );
       }
 
       return backupPath;
     } catch (e) {
       if (context.mounted) {
-        showWarungToast(
+        showWarungFeedbackSheet(
           context,
           title: 'Gagal backup',
           description: '$e',
@@ -331,24 +330,22 @@ class BackupService {
       }
 
       if (context.mounted) {
-        showWarungToast(
+        showWarungFeedbackSheet(
           context,
           title: 'Restore berhasil!',
           description: 'Database dan foto produk berhasil dipulihkan.',
           type: WarungToastType.success,
-          duration: const Duration(seconds: 5),
         );
       }
 
       return true;
     } catch (e) {
       if (context.mounted) {
-        showWarungToast(
+        showWarungFeedbackSheet(
           context,
           title: 'Gagal restore',
           description: '$e',
           type: WarungToastType.error,
-          duration: const Duration(seconds: 5),
         );
       }
       return false;

@@ -58,9 +58,10 @@ class _StoreProfileScreenState extends State<StoreProfileScreen> {
 
   Future<void> _saveStoreSettings() async {
     if (storeNameController.text.trim().isEmpty) {
-      showWarungToast(
+      showWarungFeedbackSheet(
         context,
         title: 'Nama toko wajib diisi',
+        description: 'Masukkan nama toko sebelum menyimpan pengaturan.',
         type: WarungToastType.warning,
       );
       return;
@@ -74,7 +75,7 @@ class _StoreProfileScreenState extends State<StoreProfileScreen> {
     );
 
     if (mounted) {
-      showWarungToast(
+      showWarungFeedbackSheet(
         context,
         title: 'Profil toko disimpan!',
         description: 'Nama toko & tampilan struk berhasil diperbarui.',

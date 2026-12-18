@@ -41,7 +41,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
         password.isEmpty ||
         confirmPassword.isEmpty) {
       if (mounted) {
-        showWarungToast(
+        showWarungFeedbackSheet(
           context,
           title: 'Data belum lengkap',
           description: 'Semua field wajib diisi!',
@@ -53,7 +53,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
 
     if (password != confirmPassword) {
       if (mounted) {
-        showWarungToast(
+        showWarungFeedbackSheet(
           context,
           title: 'Password tidak cocok',
           description: 'Password dan konfirmasi harus sama.',
@@ -82,7 +82,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
           _isLoading = false;
         });
         if (mounted) {
-          showWarungToast(
+          showWarungFeedbackSheet(
             context,
             title: 'Username sudah terdaftar',
             description: 'Gunakan username lain untuk mendaftar.',
@@ -104,15 +104,15 @@ class _RegisterScreenState extends State<RegisterScreen> {
       });
 
       if (mounted) {
-        showWarungToast(
+        await showWarungFeedbackSheet(
           context,
           title: 'Registrasi berhasil!',
           description: 'Akun dibuat, silakan login untuk melanjutkan.',
           type: WarungToastType.success,
+          buttonText: 'Lanjut Login',
         );
 
         /// Pindah ke halaman login
-        await Future.delayed(const Duration(milliseconds: 500));
         if (mounted) {
           Navigator.pushReplacementNamed(context, '/login');
         }
@@ -122,7 +122,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
         _isLoading = false;
       });
       if (mounted) {
-        showWarungToast(
+        showWarungFeedbackSheet(
           context,
           title: 'Gagal registrasi',
           description: '$e',
