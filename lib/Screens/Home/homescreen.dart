@@ -230,10 +230,16 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   /// Navigasi ke halaman lain lalu auto-refresh ringkasan saat kembali
-  Future<void> _navigateAndRefresh(Widget page) async {
+  Future<void> _navigateAndRefresh(
+    Widget page, {
+    BuildContext? originContext,
+  }) async {
     await Navigator.push(
       context,
-      WarungPageRoute(builder: (context) => page),
+      WarungExpandRoute(
+        originContext: originContext,
+        builder: (context) => page,
+      ),
     );
     if (mounted) {
       await _loadDashboardData();
@@ -677,8 +683,10 @@ class _HomeScreenState extends State<HomeScreen> {
                             subtitle: 'Kelola barang & stok',
                             accentColor: const Color(0xFF09090B),
                             bgColor: const Color(0xFFF3F4F6),
-                            onTap: () =>
-                                _navigateAndRefresh(const StockScreen()),
+                            onTap: (tileContext) => _navigateAndRefresh(
+                              const StockScreen(),
+                              originContext: tileContext,
+                            ),
                           ),
                           _buildMenuTile(
                             icon: FIcons.shoppingCart,
@@ -686,8 +694,10 @@ class _HomeScreenState extends State<HomeScreen> {
                             subtitle: 'Catat penjualan cepat',
                             accentColor: const Color(0xFFB7841E),
                             bgColor: const Color(0xFFFAF6EB),
-                            onTap: () =>
-                                _navigateAndRefresh(const CashierScreen()),
+                            onTap: (tileContext) => _navigateAndRefresh(
+                              const CashierScreen(),
+                              originContext: tileContext,
+                            ),
                           ),
                           _buildMenuTile(
                             icon: FIcons.history,
@@ -695,8 +705,10 @@ class _HomeScreenState extends State<HomeScreen> {
                             subtitle: 'Struk & transaksi',
                             accentColor: const Color(0xFF09090B),
                             bgColor: const Color(0xFFF3F4F6),
-                            onTap: () =>
-                                _navigateAndRefresh(const HistoryScreen()),
+                            onTap: (tileContext) => _navigateAndRefresh(
+                              const HistoryScreen(),
+                              originContext: tileContext,
+                            ),
                           ),
                           _buildMenuTile(
                             icon: FIcons.trendingUp,
@@ -704,8 +716,10 @@ class _HomeScreenState extends State<HomeScreen> {
                             subtitle: 'Laporan pendapatan',
                             accentColor: const Color(0xFFB7841E),
                             bgColor: const Color(0xFFFAF6EB),
-                            onTap: () =>
-                                _navigateAndRefresh(const IncomeScreen()),
+                            onTap: (tileContext) => _navigateAndRefresh(
+                              const IncomeScreen(),
+                              originContext: tileContext,
+                            ),
                           ),
                         ],
                       ),
@@ -713,21 +727,23 @@ class _HomeScreenState extends State<HomeScreen> {
                       const SizedBox(height: 12),
 
                       // Menu Profil & Struk
-                      WarungPressScale(
-                        haptic: true,
-                        child: Material(
-                          color: Colors.white,
-                          borderRadius: BorderRadius.circular(18),
-                          child: InkWell(
+                      Builder(
+                        builder: (cardContext) => WarungPressScale(
+                          haptic: true,
+                          child: Material(
+                            color: Colors.white,
                             borderRadius: BorderRadius.circular(18),
-                            onTap: () => Navigator.push(
-                              context,
-                              WarungPageRoute(
-                                builder: (context) =>
-                                    const StoreProfileScreen(),
+                            child: InkWell(
+                              borderRadius: BorderRadius.circular(18),
+                              onTap: () => Navigator.push(
+                                context,
+                                WarungExpandRoute(
+                                  originContext: cardContext,
+                                  builder: (context) =>
+                                      const StoreProfileScreen(),
+                                ),
                               ),
-                            ),
-                            child: Padding(
+                              child: Padding(
                             padding: const EdgeInsets.all(16),
                             child: Row(
                               children: [
@@ -779,6 +795,7 @@ class _HomeScreenState extends State<HomeScreen> {
                         ),
                       ),
                     ),
+                      ),
                     ],
                   ),
                 ),
@@ -866,52 +883,54 @@ class _HomeScreenState extends State<HomeScreen> {
     required String subtitle,
     required Color accentColor,
     required Color bgColor,
-    required VoidCallback onTap,
+    required void Function(BuildContext tileContext) onTap,
   }) {
-    return WarungPressScale(
-      haptic: true,
-      child: Material(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(18),
-        child: InkWell(
+    return Builder(
+      builder: (tileContext) => WarungPressScale(
+        haptic: true,
+        child: Material(
+          color: Colors.white,
           borderRadius: BorderRadius.circular(18),
-          onTap: onTap,
-          child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Container(
-                  padding: const EdgeInsets.all(11),
-                  decoration: BoxDecoration(
-                    color: bgColor,
-                    borderRadius: BorderRadius.circular(13),
+          child: InkWell(
+            borderRadius: BorderRadius.circular(18),
+            onTap: () => onTap(tileContext),
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(11),
+                    decoration: BoxDecoration(
+                      color: bgColor,
+                      borderRadius: BorderRadius.circular(13),
+                    ),
+                    child: Icon(icon, size: 24, color: accentColor),
                   ),
-                  child: Icon(icon, size: 24, color: accentColor),
-                ),
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      label,
-                      style: GoogleFonts.plusJakartaSans(
-                        fontSize: 15.5,
-                        fontWeight: FontWeight.w700,
-                        color: const Color(0xFF09090B),
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        label,
+                        style: GoogleFonts.plusJakartaSans(
+                          fontSize: 15.5,
+                          fontWeight: FontWeight.w700,
+                          color: const Color(0xFF09090B),
+                        ),
                       ),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      subtitle,
-                      style: GoogleFonts.plusJakartaSans(
-                        fontSize: 12,
-                        color: const Color(0xFF4B5563),
+                      const SizedBox(height: 2),
+                      Text(
+                        subtitle,
+                        style: GoogleFonts.plusJakartaSans(
+                          fontSize: 12,
+                          color: const Color(0xFF4B5563),
+                        ),
                       ),
-                    ),
-                  ],
-                ),
-              ],
+                    ],
+                  ),
+                ],
+              ),
             ),
           ),
         ),

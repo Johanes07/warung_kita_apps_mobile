@@ -1125,8 +1125,8 @@ class _CashierScreenState extends State<CashierScreen> {
                         : () async {
                             final result = await Navigator.push(
                               context,
-                              WarungPageRoute(
-                                beginOffset: const Offset(0, 0.05),
+                              WarungParallaxRoute(
+                                beginOffset: const Offset(0, 0.25),
                                 builder: (context) => CheckoutScreen(
                                   cart: cart,
                                   totalAmount: totalAmount,

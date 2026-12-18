@@ -1,3 +1,5 @@
+import 'dart:ui' show lerpDouble;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -48,15 +50,125 @@ class _WarungPressScaleState extends State<WarungPressScale> {
   }
 }
 
-/// Fast, non-blocking page transition tuned for POS workflows.
-class WarungPageRoute<T> extends PageRouteBuilder<T> {
-  WarungPageRoute({
+/// Applies 2-layer parallax depth when another route is pushed on top of this one.
+Widget _buildSecondaryParallax(
+  Animation<double> secondaryAnimation,
+  Widget child,
+) {
+  final curved = CurvedAnimation(
+    parent: secondaryAnimation,
+    curve: Curves.easeOutCubic,
+    reverseCurve: Curves.easeInCubic,
+  );
+  return AnimatedBuilder(
+    animation: curved,
+    builder: (context, innerChild) {
+      final t = curved.value;
+      if (t == 0) return innerChild!;
+      final scale = lerpDouble(1.0, 0.94, t)!;
+      return Transform.scale(
+        scale: scale,
+        child: ColorFiltered(
+          colorFilter: ColorFilter.mode(
+            Colors.black.withValues(alpha: 0.14 * t),
+            BlendMode.srcOver,
+          ),
+          child: innerChild,
+        ),
+      );
+    },
+    child: child,
+  );
+}
+
+/// Expands smoothly from the tapped card's screen rect (or zooms from center if unavailable).
+class WarungExpandRoute<T> extends PageRouteBuilder<T> {
+  WarungExpandRoute({
     required WidgetBuilder builder,
-    Offset beginOffset = const Offset(0.06, 0),
+    BuildContext? originContext,
     super.settings,
   }) : super(
-          transitionDuration: const Duration(milliseconds: 220),
-          reverseTransitionDuration: const Duration(milliseconds: 180),
+          transitionDuration: const Duration(milliseconds: 280),
+          reverseTransitionDuration: const Duration(milliseconds: 220),
+          pageBuilder: (context, animation, secondaryAnimation) =>
+              builder(context),
+          transitionsBuilder: (context, animation, secondaryAnimation, child) {
+            final rect = _resolveOriginRect(originContext);
+            final curved = CurvedAnimation(
+              parent: animation,
+              curve: Curves.easeOutCubic,
+              reverseCurve: Curves.easeInCubic,
+            );
+
+            final layeredChild =
+                _buildSecondaryParallax(secondaryAnimation, child);
+
+            if (rect == null) {
+              return FadeTransition(
+                opacity: curved,
+                child: ScaleTransition(
+                  scale: Tween<double>(begin: 0.91, end: 1.0).animate(curved),
+                  child: layeredChild,
+                ),
+              );
+            }
+
+            return AnimatedBuilder(
+              animation: curved,
+              builder: (context, innerChild) {
+                final t = curved.value;
+                final screenSize = MediaQuery.sizeOf(context);
+                final fullRect = Offset.zero & screenSize;
+                final currentRect = Rect.lerp(rect, fullRect, t)!;
+                final radius = lerpDouble(18, 0, t)!;
+
+                return Stack(
+                  children: [
+                    Positioned.fromRect(
+                      rect: currentRect,
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(radius),
+                        child: Opacity(
+                          opacity: (t * 1.4).clamp(0.0, 1.0),
+                          child: OverflowBox(
+                            maxWidth: screenSize.width,
+                            maxHeight: screenSize.height,
+                            alignment: Alignment.center,
+                            child: SizedBox(
+                              width: screenSize.width,
+                              height: screenSize.height,
+                              child: innerChild,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                );
+              },
+              child: layeredChild,
+            );
+          },
+        );
+
+  static Rect? _resolveOriginRect(BuildContext? originContext) {
+    if (originContext == null || !originContext.mounted) return null;
+    final renderObject = originContext.findRenderObject();
+    if (renderObject is! RenderBox || !renderObject.hasSize) return null;
+    final topLeft = renderObject.localToGlobal(Offset.zero);
+    return topLeft & renderObject.size;
+  }
+}
+
+/// Two-layer parallax slide + depth route tuned for POS flows (e.g. Cashier -> Checkout).
+class WarungParallaxRoute<T> extends PageRouteBuilder<T> {
+  WarungParallaxRoute({
+    required WidgetBuilder builder,
+    Offset beginOffset = const Offset(0.24, 0),
+    super.settings,
+  }) : super(
+          transitionDuration: const Duration(milliseconds: 260),
+          reverseTransitionDuration: const Duration(milliseconds: 210),
           pageBuilder: (context, animation, secondaryAnimation) =>
               builder(context),
           transitionsBuilder: (context, animation, secondaryAnimation, child) {
@@ -65,14 +177,20 @@ class WarungPageRoute<T> extends PageRouteBuilder<T> {
               curve: Curves.easeOutCubic,
               reverseCurve: Curves.easeInCubic,
             );
+            final layeredChild =
+                _buildSecondaryParallax(secondaryAnimation, child);
+
             return FadeTransition(
-              opacity: curved,
+              opacity: Tween<double>(begin: 0.4, end: 1.0).animate(curved),
               child: SlideTransition(
                 position: Tween<Offset>(
                   begin: beginOffset,
                   end: Offset.zero,
                 ).animate(curved),
-                child: child,
+                child: ScaleTransition(
+                  scale: Tween<double>(begin: 0.97, end: 1.0).animate(curved),
+                  child: layeredChild,
+                ),
               ),
             );
           },
