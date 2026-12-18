@@ -8,6 +8,7 @@ import 'package:mobile_scanner/mobile_scanner.dart';
 import 'package:warung_kita/Screens/Cashier/checkoutscreen.dart';
 import 'package:warung_kita/db/database_helper.dart';
 import 'package:warung_kita/services/printer_service.dart';
+import 'package:warung_kita/utils/motion_helper.dart';
 import 'package:warung_kita/utils/toast_helper.dart';
 
 class CashierScreen extends StatefulWidget {
@@ -705,8 +706,10 @@ class _CashierScreenState extends State<CashierScreen> {
         final product = filteredProducts[index];
         final imagePath = product['image_path'];
 
-        return Container(
-          decoration: BoxDecoration(
+        return WarungPressScale(
+          haptic: true,
+          child: Container(
+            decoration: BoxDecoration(
             color: Colors.white,
             borderRadius: BorderRadius.circular(16),
             border: Border.all(color: const Color(0xFFE2E5EA)),
@@ -789,6 +792,7 @@ class _CashierScreenState extends State<CashierScreen> {
               ),
             ),
           ),
+          ),
         );
       },
     );
@@ -844,21 +848,34 @@ class _CashierScreenState extends State<CashierScreen> {
                     ),
                   ],
                 ),
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 10,
-                    vertical: 4,
+                AnimatedSwitcher(
+                  duration: const Duration(milliseconds: 180),
+                  transitionBuilder: (child, animation) => ScaleTransition(
+                    scale: Tween<double>(begin: 0.86, end: 1.0).animate(
+                      CurvedAnimation(
+                        parent: animation,
+                        curve: Curves.easeOutBack,
+                      ),
+                    ),
+                    child: FadeTransition(opacity: animation, child: child),
                   ),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFF09090B),
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  child: Text(
-                    '${cart.length} item',
-                    style: GoogleFonts.plusJakartaSans(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w700,
-                      color: const Color(0xFFF2D06B),
+                  child: Container(
+                    key: ValueKey<int>(cart.length),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 4,
+                    ),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFF09090B),
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: Text(
+                      '${cart.length} item',
+                      style: GoogleFonts.plusJakartaSans(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                        color: const Color(0xFFF2D06B),
+                      ),
                     ),
                   ),
                 ),
@@ -1099,47 +1116,52 @@ class _CashierScreenState extends State<CashierScreen> {
                   ],
                 ),
                 const SizedBox(height: 12),
-                FButton(
-                  onPress: cart.isEmpty
-                      ? null
-                      : () async {
-                          final result = await Navigator.push(
-                            context,
-                            MaterialPageRoute(
-                              builder: (context) => CheckoutScreen(
-                                cart: cart,
-                                totalAmount: totalAmount,
-                                editMode: widget.editMode,
-                                transactionId: widget.transactionId,
-                                dailyNumber: dailyTransactionNumber,
+                WarungPressScale(
+                  haptic: true,
+                  enabled: cart.isNotEmpty,
+                  child: FButton(
+                    onPress: cart.isEmpty
+                        ? null
+                        : () async {
+                            final result = await Navigator.push(
+                              context,
+                              WarungPageRoute(
+                                beginOffset: const Offset(0, 0.05),
+                                builder: (context) => CheckoutScreen(
+                                  cart: cart,
+                                  totalAmount: totalAmount,
+                                  editMode: widget.editMode,
+                                  transactionId: widget.transactionId,
+                                  dailyNumber: dailyTransactionNumber,
+                                ),
                               ),
-                            ),
-                          );
+                            );
 
-                          if (result == true && context.mounted) {
-                            if (widget.editMode) {
-                              Navigator.pop(context, true);
-                            } else {
-                              setState(() {
-                                cart.clear();
-                                _calculateTotal();
-                              });
-                              showWarungToast(
-                                context,
-                                title: 'Transaksi selesai!',
-                                description: 'Siap untuk transaksi baru.',
-                                type: WarungToastType.success,
-                              );
+                            if (result == true && context.mounted) {
+                              if (widget.editMode) {
+                                Navigator.pop(context, true);
+                              } else {
+                                setState(() {
+                                  cart.clear();
+                                  _calculateTotal();
+                                });
+                                showWarungToast(
+                                  context,
+                                  title: 'Transaksi selesai!',
+                                  description: 'Siap untuk transaksi baru.',
+                                  type: WarungToastType.success,
+                                );
+                              }
                             }
-                          }
-                        },
-                  prefix: const Icon(
-                    FIcons.creditCard,
-                    size: 19,
-                    color: Color(0xFFF2D06B),
-                  ),
-                  child: Text(
-                    widget.editMode ? 'Update Pembelian' : 'Checkout',
+                          },
+                    prefix: const Icon(
+                      FIcons.creditCard,
+                      size: 19,
+                      color: Color(0xFFF2D06B),
+                    ),
+                    child: Text(
+                      widget.editMode ? 'Update Pembelian' : 'Checkout',
+                    ),
                   ),
                 ),
               ],
@@ -1292,7 +1314,14 @@ class _CashierScreenState extends State<CashierScreen> {
                   ),
                 ),
                 Expanded(child: _buildProductGrid(context)),
-                if (cart.isNotEmpty) _buildCartPanel(context),
+                AnimatedSize(
+                  duration: const Duration(milliseconds: 200),
+                  curve: Curves.easeOutCubic,
+                  alignment: Alignment.bottomCenter,
+                  child: cart.isNotEmpty
+                      ? _buildCartPanel(context)
+                      : const SizedBox.shrink(),
+                ),
               ],
             ),
     );

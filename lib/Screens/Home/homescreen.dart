@@ -14,6 +14,7 @@ import 'package:warung_kita/Screens/stock/stockscreen.dart';
 import 'package:warung_kita/db/database_helper.dart';
 import 'package:warung_kita/services/printer_service.dart';
 import 'package:warung_kita/services/store_settings.dart';
+import 'package:warung_kita/utils/motion_helper.dart';
 import 'package:warung_kita/utils/toast_helper.dart';
 
 class HomeScreen extends StatefulWidget {
@@ -232,7 +233,7 @@ class _HomeScreenState extends State<HomeScreen> {
   Future<void> _navigateAndRefresh(Widget page) async {
     await Navigator.push(
       context,
-      MaterialPageRoute(builder: (context) => page),
+      WarungPageRoute(builder: (context) => page),
     );
     if (mounted) {
       await _loadDashboardData();
@@ -712,18 +713,21 @@ class _HomeScreenState extends State<HomeScreen> {
                       const SizedBox(height: 12),
 
                       // Menu Profil & Struk
-                      Material(
-                        color: Colors.white,
-                        borderRadius: BorderRadius.circular(18),
-                        child: InkWell(
+                      WarungPressScale(
+                        haptic: true,
+                        child: Material(
+                          color: Colors.white,
                           borderRadius: BorderRadius.circular(18),
-                          onTap: () => Navigator.push(
-                            context,
-                            MaterialPageRoute(
-                              builder: (context) => const StoreProfileScreen(),
+                          child: InkWell(
+                            borderRadius: BorderRadius.circular(18),
+                            onTap: () => Navigator.push(
+                              context,
+                              WarungPageRoute(
+                                builder: (context) =>
+                                    const StoreProfileScreen(),
+                              ),
                             ),
-                          ),
-                          child: Padding(
+                            child: Padding(
                             padding: const EdgeInsets.all(16),
                             child: Row(
                               children: [
@@ -774,6 +778,7 @@ class _HomeScreenState extends State<HomeScreen> {
                           ),
                         ),
                       ),
+                    ),
                     ],
                   ),
                 ),
@@ -863,48 +868,51 @@ class _HomeScreenState extends State<HomeScreen> {
     required Color bgColor,
     required VoidCallback onTap,
   }) {
-    return Material(
-      color: Colors.white,
-      borderRadius: BorderRadius.circular(18),
-      child: InkWell(
+    return WarungPressScale(
+      haptic: true,
+      child: Material(
+        color: Colors.white,
         borderRadius: BorderRadius.circular(18),
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Container(
-                padding: const EdgeInsets.all(11),
-                decoration: BoxDecoration(
-                  color: bgColor,
-                  borderRadius: BorderRadius.circular(13),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(18),
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(11),
+                  decoration: BoxDecoration(
+                    color: bgColor,
+                    borderRadius: BorderRadius.circular(13),
+                  ),
+                  child: Icon(icon, size: 24, color: accentColor),
                 ),
-                child: Icon(icon, size: 24, color: accentColor),
-              ),
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    label,
-                    style: GoogleFonts.plusJakartaSans(
-                      fontSize: 15.5,
-                      fontWeight: FontWeight.w700,
-                      color: const Color(0xFF09090B),
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      label,
+                      style: GoogleFonts.plusJakartaSans(
+                        fontSize: 15.5,
+                        fontWeight: FontWeight.w700,
+                        color: const Color(0xFF09090B),
+                      ),
                     ),
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    subtitle,
-                    style: GoogleFonts.plusJakartaSans(
-                      fontSize: 12,
-                      color: const Color(0xFF4B5563),
+                    const SizedBox(height: 2),
+                    Text(
+                      subtitle,
+                      style: GoogleFonts.plusJakartaSans(
+                        fontSize: 12,
+                        color: const Color(0xFF4B5563),
+                      ),
                     ),
-                  ),
-                ],
-              ),
-            ],
+                  ],
+                ),
+              ],
+            ),
           ),
         ),
       ),
