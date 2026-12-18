@@ -1,12 +1,16 @@
 import 'dart:io';
+import 'package:archive/archive_io.dart';
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import 'package:forui/forui.dart';
+import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
 import 'package:path/path.dart';
 import 'package:path_provider/path_provider.dart';
-import 'package:file_picker/file_picker.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:sqflite/sqflite.dart';
 import 'package:warung_kita/db/database_helper.dart';
+import 'package:warung_kita/utils/toast_helper.dart';
 
 class BackupService {
   static final BackupService instance = BackupService._init();
@@ -27,104 +31,137 @@ class BackupService {
     return true;
   }
 
-  /// Backup database to Downloads folder
+  Future<Directory?> _getBackupDirectory() async {
+    if (Platform.isAndroid) {
+      final downloadsDir = Directory('/storage/emulated/0/Download');
+      if (await downloadsDir.exists()) {
+        return downloadsDir;
+      }
+      return await getExternalStorageDirectory();
+    }
+    return await getApplicationDocumentsDirectory();
+  }
+
+  /// Backup database + foto produk ke file .zip di folder Download
   Future<String?> backupDatabase(BuildContext context) async {
     try {
-      // Request permission
       final hasPermission = await _requestPermission();
       if (!hasPermission) {
         if (context.mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text('Izin penyimpanan diperlukan untuk backup'),
-              backgroundColor: Colors.red,
-            ),
+          showWarungToast(
+            context,
+            title: 'Izin ditolak',
+            description: 'Izin penyimpanan diperlukan untuk backup.',
+            type: WarungToastType.error,
           );
         }
         return null;
       }
 
-      // Get database path
-      final dbPath = await dbHelper.database;
-      final dbFile = File(dbPath.path);
+      final db = await dbHelper.database;
+      final dbFile = File(db.path);
 
       if (!await dbFile.exists()) {
         throw Exception('Database file not found');
       }
 
-      // Create backup filename with timestamp
-      final timestamp = DateFormat('yyyyMMdd_HHmmss').format(DateTime.now());
-      final backupFileName = 'warung_kita_backup_$timestamp.db';
-
-      // Get Downloads directory
-      Directory? downloadsDir;
-      if (Platform.isAndroid) {
-        downloadsDir = Directory('/storage/emulated/0/Download');
-        if (!await downloadsDir.exists()) {
-          downloadsDir = await getExternalStorageDirectory();
-        }
-      } else {
-        downloadsDir = await getApplicationDocumentsDirectory();
-      }
-
-      if (downloadsDir == null) {
+      final backupDir = await _getBackupDirectory();
+      if (backupDir == null) {
         throw Exception('Could not access storage directory');
       }
 
-      // Create backup file path
-      final backupPath = join(downloadsDir.path, backupFileName);
+      final timestamp = DateFormat('yyyyMMdd_HHmmss').format(DateTime.now());
+      final backupFileName = 'warung_kita_backup_$timestamp.zip';
+      final backupPath = join(backupDir.path, backupFileName);
 
-      // Copy database file
-      await dbFile.copy(backupPath);
+      // Kumpulkan semua path gambar dari tabel products & product_units
+      final Set<String> imagePaths = {};
+      final products = await db.query('products', columns: ['image_path']);
+      for (final row in products) {
+        final img = row['image_path']?.toString();
+        if (img != null && img.isNotEmpty) {
+          imagePaths.add(img);
+        }
+      }
+
+      final units = await db.query('product_units', columns: ['image_path']);
+      for (final row in units) {
+        final img = row['image_path']?.toString();
+        if (img != null && img.isNotEmpty) {
+          imagePaths.add(img);
+        }
+      }
+
+      // Buat arsip ZIP berisi database.db + folder images/
+      final archive = Archive();
+
+      final dbBytes = await dbFile.readAsBytes();
+      archive.addFile(ArchiveFile('database.db', dbBytes.length, dbBytes));
+
+      int photoCount = 0;
+      final Set<String> addedNames = {};
+      for (final imgPath in imagePaths) {
+        final imgFile = File(imgPath);
+        if (await imgFile.exists()) {
+          final fileName = basename(imgPath);
+          if (addedNames.add(fileName)) {
+            final bytes = await imgFile.readAsBytes();
+            archive.addFile(
+              ArchiveFile('images/$fileName', bytes.length, bytes),
+            );
+            photoCount++;
+          }
+        }
+      }
+
+      final zipBytes = ZipEncoder().encode(archive);
+      await File(backupPath).writeAsBytes(zipBytes);
 
       if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Backup berhasil!\nLokasi: ${downloadsDir.path}'),
-            backgroundColor: Colors.green,
-            duration: const Duration(seconds: 5),
-            action: SnackBarAction(
-              label: 'OK',
-              textColor: Colors.white,
-              onPressed: () {},
-            ),
-          ),
+        showWarungToast(
+          context,
+          title: 'Backup berhasil!',
+          description:
+              'Database & $photoCount foto disimpan ke ${backupDir.path}',
+          type: WarungToastType.success,
+          duration: const Duration(seconds: 5),
         );
       }
 
       return backupPath;
     } catch (e) {
       if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Gagal backup: $e'),
-            backgroundColor: Colors.red,
-          ),
+        showWarungToast(
+          context,
+          title: 'Gagal backup',
+          description: '$e',
+          type: WarungToastType.error,
         );
       }
       return null;
     }
   }
 
-  /// Restore database from file
+  /// Restore database (+ foto jika format .zip) dari file backup
   Future<bool> restoreDatabase(BuildContext context) async {
+    File? tempExtractedDb;
+    Archive? zipArchive;
+
     try {
-      // Request permission
       final hasPermission = await _requestPermission();
       if (!hasPermission) {
         if (context.mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text('Izin penyimpanan diperlukan untuk restore'),
-              backgroundColor: Colors.red,
-            ),
+          showWarungToast(
+            context,
+            title: 'Izin ditolak',
+            description: 'Izin penyimpanan diperlukan untuk restore.',
+            type: WarungToastType.error,
           );
         }
         return false;
       }
 
-      // Pick backup file
-      FilePickerResult? result = await FilePicker.platform.pickFiles(
+      final FilePickerResult? result = await FilePicker.platform.pickFiles(
         type: FileType.any,
       );
 
@@ -133,15 +170,15 @@ class BackupService {
       }
 
       final pickedFile = File(result.files.single.path!);
+      final lowerPath = pickedFile.path.toLowerCase();
 
-      // Validasi file harus .db
-      if (!pickedFile.path.endsWith('.db')) {
+      if (!lowerPath.endsWith('.zip') && !lowerPath.endsWith('.db')) {
         if (context.mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text('File harus berformat .db'),
-              backgroundColor: Colors.red,
-            ),
+          showWarungToast(
+            context,
+            title: 'Format tidak didukung',
+            description: 'Pilih file backup berformat .zip atau .db',
+            type: WarungToastType.error,
           );
         }
         return false;
@@ -151,47 +188,84 @@ class BackupService {
         throw Exception('File tidak ditemukan');
       }
 
-      // Validasi struktur database
-      final isValid = await _validateDatabaseStructure(pickedFile);
-      if (!isValid) {
-        if (context.mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text(
-                'File database tidak valid atau versi tidak kompatibel.\n'
-                'Database akan otomatis diupgrade setelah restore.',
-              ),
-              backgroundColor: Colors.orange,
-              duration: Duration(seconds: 5),
-            ),
-          );
+      File dbSourceFile;
+
+      if (lowerPath.endsWith('.zip')) {
+        final bytes = await pickedFile.readAsBytes();
+        zipArchive = ZipDecoder().decodeBytes(bytes);
+
+        final dbEntry = zipArchive.findFile('database.db');
+        if (dbEntry == null) {
+          throw Exception('File database.db tidak ditemukan di dalam arsip');
         }
-        // Tetap lanjutkan, biarkan migration handle
+
+        final tempDir = await getTemporaryDirectory();
+        tempExtractedDb = File(
+          join(
+            tempDir.path,
+            'restore_temp_${DateTime.now().millisecondsSinceEpoch}.db',
+          ),
+        );
+        await tempExtractedDb.writeAsBytes(dbEntry.content as List<int>);
+        dbSourceFile = tempExtractedDb;
+      } else {
+        dbSourceFile = pickedFile;
       }
 
-      // Show confirmation dialog
+      // Validasi struktur database
+      final isValid = await _validateDatabaseStructure(dbSourceFile);
+      if (!isValid && context.mounted) {
+        showWarungToast(
+          context,
+          title: 'Struktur database berbeda',
+          description: 'Database akan otomatis dimigrasi setelah restore.',
+          type: WarungToastType.warning,
+          duration: const Duration(seconds: 4),
+        );
+      }
+
       if (context.mounted) {
         final confirm = await showDialog<bool>(
           context: context,
-          builder: (context) => AlertDialog(
-            title: const Text('Konfirmasi Restore'),
-            content: const Text(
+          builder: (dialogContext) => AlertDialog(
+            backgroundColor: Colors.white,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(20),
+            ),
+            title: Text(
+              'Konfirmasi Restore',
+              style: GoogleFonts.plusJakartaSans(
+                fontSize: 18,
+                fontWeight: FontWeight.w700,
+                color: const Color(0xFF09090B),
+              ),
+            ),
+            content: Text(
               'Restore database akan mengganti semua data yang ada. '
-              'Pastikan Anda sudah backup data saat ini.\n\n'
-              'Lanjutkan?',
+              'Pastikan Anda sudah backup data saat ini.\n\nLanjutkan?',
+              style: GoogleFonts.plusJakartaSans(
+                fontSize: 14,
+                color: const Color(0xFF4B5563),
+              ),
             ),
             actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(context, false),
-                child: const Text('Batal'),
-              ),
-              ElevatedButton(
-                onPressed: () => Navigator.pop(context, true),
-                style: ElevatedButton.styleFrom(backgroundColor: Colors.orange),
-                child: const Text(
-                  'Ya, Restore',
-                  style: TextStyle(color: Colors.white),
-                ),
+              Row(
+                children: [
+                  Expanded(
+                    child: FButton(
+                      style: FButtonStyle.outline(),
+                      onPress: () => Navigator.pop(dialogContext, false),
+                      child: const Text('Batal'),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: FButton(
+                      onPress: () => Navigator.pop(dialogContext, true),
+                      child: const Text('Ya, Restore'),
+                    ),
+                  ),
+                ],
               ),
             ],
           ),
@@ -202,36 +276,26 @@ class BackupService {
         }
       }
 
-      // Get current database path
       final db = await dbHelper.database;
       final dbPath = db.path;
 
-      // Close database connection
       await db.close();
-
-      // Wait a bit to ensure database is fully closed
       await Future.delayed(const Duration(milliseconds: 500));
 
-      // Replace database file
       final dbFile = File(dbPath);
-
-      // Backup current database first (safety measure)
       final tempBackupPath = '$dbPath.temp_backup';
       if (await dbFile.exists()) {
         await dbFile.copy(tempBackupPath);
       }
 
       try {
-        // Copy new database
-        await pickedFile.copy(dbPath);
+        await dbSourceFile.copy(dbPath);
 
-        // Delete temp backup if successful
         final tempBackup = File(tempBackupPath);
         if (await tempBackup.exists()) {
           await tempBackup.delete();
         }
       } catch (e) {
-        // Restore from temp backup if copy failed
         final tempBackup = File(tempBackupPath);
         if (await tempBackup.exists()) {
           await tempBackup.copy(dbPath);
@@ -242,50 +306,94 @@ class BackupService {
 
       // Reinitialize database (akan trigger migration jika perlu)
       dbHelper.resetDatabaseInstance();
-      await dbHelper.database;
+      final restoredDb = await dbHelper.database;
+
+      // Jika backup berupa .zip, ekstrak semua foto ke appDir & perbarui path di DB
+      if (zipArchive != null) {
+        final appDir = await getApplicationDocumentsDirectory();
+        final Set<String> restoredFileNames = {};
+
+        for (final entry in zipArchive.files) {
+          if (entry.isFile && entry.name.startsWith('images/')) {
+            final fileName = basename(entry.name);
+            if (fileName.isEmpty) continue;
+            final targetFile = File(join(appDir.path, fileName));
+            await targetFile.writeAsBytes(entry.content as List<int>);
+            restoredFileNames.add(fileName);
+          }
+        }
+
+        // Remap image_path di tabel products & product_units ke direktori device saat ini
+        if (restoredFileNames.isNotEmpty) {
+          await _remapImagePaths(restoredDb, 'products', appDir.path);
+          await _remapImagePaths(restoredDb, 'product_units', appDir.path);
+        }
+      }
 
       if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text(
-              'Restore berhasil! Database telah diupgrade ke versi terbaru.\n'
-              'Silakan restart aplikasi.',
-            ),
-            backgroundColor: Colors.green,
-            duration: Duration(seconds: 5),
-          ),
+        showWarungToast(
+          context,
+          title: 'Restore berhasil!',
+          description: 'Database dan foto produk berhasil dipulihkan.',
+          type: WarungToastType.success,
+          duration: const Duration(seconds: 5),
         );
       }
 
       return true;
     } catch (e) {
       if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Gagal restore: $e'),
-            backgroundColor: Colors.red,
-            duration: const Duration(seconds: 5),
-          ),
+        showWarungToast(
+          context,
+          title: 'Gagal restore',
+          description: '$e',
+          type: WarungToastType.error,
+          duration: const Duration(seconds: 5),
         );
       }
       return false;
+    } finally {
+      if (tempExtractedDb != null && await tempExtractedDb.exists()) {
+        await tempExtractedDb.delete();
+      }
+    }
+  }
+
+  /// Memperbarui image_path ke folder dokumen perangkat saat ini
+  Future<void> _remapImagePaths(
+    Database db,
+    String table,
+    String appDirPath,
+  ) async {
+    final rows = await db.query(table, columns: ['id', 'image_path']);
+    for (final row in rows) {
+      final oldPath = row['image_path']?.toString();
+      if (oldPath == null || oldPath.isEmpty) continue;
+
+      final fileName = oldPath.split(RegExp(r'[/\\]')).last;
+      final newPath = join(appDirPath, fileName);
+      if (await File(newPath).exists()) {
+        await db.update(
+          table,
+          {'image_path': newPath},
+          where: 'id = ?',
+          whereArgs: [row['id']],
+        );
+      }
     }
   }
 
   /// Validate database structure
   Future<bool> _validateDatabaseStructure(File dbFile) async {
     try {
-      // Import sqflite untuk validasi
       final db = await openDatabase(dbFile.path, readOnly: true);
 
-      // Cek tabel yang wajib ada
       final tables = await db.rawQuery(
         "SELECT name FROM sqlite_master WHERE type='table'",
       );
 
       final tableNames = tables.map((t) => t['name'] as String).toList();
 
-      // Tabel wajib
       final requiredTables = [
         'users',
         'products',
@@ -308,31 +416,18 @@ class BackupService {
     }
   }
 
-  /// Get list of backup files
+  /// Get list of backup files (.zip dan .db)
   Future<List<FileSystemEntity>> getBackupFiles() async {
     try {
-      Directory? downloadsDir;
-      if (Platform.isAndroid) {
-        downloadsDir = Directory('/storage/emulated/0/Download');
-        if (!await downloadsDir.exists()) {
-          downloadsDir = await getExternalStorageDirectory();
-        }
-      } else {
-        downloadsDir = await getApplicationDocumentsDirectory();
-      }
+      final backupDir = await _getBackupDirectory();
+      if (backupDir == null) return [];
 
-      if (downloadsDir == null) return [];
+      final files = backupDir.listSync().where((file) {
+        final lower = file.path.toLowerCase();
+        return file.path.contains('warung_kita_backup') &&
+            (lower.endsWith('.zip') || lower.endsWith('.db'));
+      }).toList();
 
-      final files = downloadsDir
-          .listSync()
-          .where(
-            (file) =>
-                file.path.contains('warung_kita_backup') &&
-                file.path.endsWith('.db'),
-          )
-          .toList();
-
-      // Sort by date (newest first)
       files.sort(
         (a, b) => b.statSync().modified.compareTo(a.statSync().modified),
       );
@@ -343,4 +438,3 @@ class BackupService {
     }
   }
 }
-

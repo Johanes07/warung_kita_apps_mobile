@@ -353,7 +353,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF6F7F9),
+      backgroundColor: const Color(0xFFE8EBEF),
       appBar: AppBar(
         elevation: 0,
         scrolledUnderElevation: 0,
@@ -372,11 +372,14 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
         ),
         centerTitle: true,
       ),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(18),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
+      body: Center(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(18),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 640),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
             // Total Belanja Hero Card
             Container(
               width: double.infinity,
@@ -600,6 +603,8 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
               ),
             ),
           ],
+            ),
+          ),
         ),
       ),
     );
@@ -699,20 +704,20 @@ class _ReceiptPreviewDialogState extends State<_ReceiptPreviewDialog> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            // Header
+            // Header Sukses (Hijau)
             Container(
               width: double.infinity,
               padding: const EdgeInsets.all(22),
               decoration: const BoxDecoration(
-                color: Color(0xFF09090B),
+                color: Color(0xFF16A34A),
                 borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
               ),
               child: Column(
                 children: [
                   const Icon(
                     FIcons.circleCheck,
-                    color: Color(0xFFF2D06B),
-                    size: 52,
+                    color: Colors.white,
+                    size: 54,
                   ),
                   const SizedBox(height: 12),
                   Text(
@@ -731,7 +736,7 @@ class _ReceiptPreviewDialogState extends State<_ReceiptPreviewDialog> {
                     'Transaksi #${widget.dailyNumber}',
                     style: GoogleFonts.plusJakartaSans(
                       fontSize: 13.5,
-                      color: const Color(0xFFF2D06B),
+                      color: Colors.white.withValues(alpha: 0.9),
                       fontWeight: FontWeight.w600,
                     ),
                   ),
@@ -1025,9 +1030,19 @@ class _ReceiptPreviewDialogState extends State<_ReceiptPreviewDialog> {
                   const SizedBox(height: 10),
                   FButton(
                     style: FButtonStyle.outline(),
-                    prefix: const Icon(FIcons.check, size: 18),
+                    prefix: const Icon(
+                      FIcons.check,
+                      size: 18,
+                      color: Color(0xFF16A34A),
+                    ),
                     onPress: () => Navigator.pop(context, true),
-                    child: const Text('Selesai'),
+                    child: Text(
+                      'Selesai',
+                      style: GoogleFonts.plusJakartaSans(
+                        fontWeight: FontWeight.w700,
+                        color: const Color(0xFF16A34A),
+                      ),
+                    ),
                   ),
                 ],
               ),
