@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
+import 'package:forui/forui.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
-import 'package:warung_kita/db/database_helper.dart';
-import 'package:pdf/widgets.dart' as pw;
 import 'package:pdf/pdf.dart';
+import 'package:pdf/widgets.dart' as pw;
 import 'package:printing/printing.dart';
+import 'package:warung_kita/db/database_helper.dart';
+import 'package:warung_kita/utils/toast_helper.dart';
 
 class HistoryScreen extends StatefulWidget {
   const HistoryScreen({super.key});
@@ -55,7 +57,6 @@ class _HistoryScreenState extends State<HistoryScreen> {
       'yyyy-MM-dd',
     ).format(DateTime.parse(trx['created_at'].toString()));
 
-    // Hitung berapa transaksi di hari yang sama sebelum transaksi ini
     final result = await db.rawQuery(
       '''
       SELECT COUNT(*) as count FROM transactions
@@ -89,6 +90,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
       ORDER BY created_at ASC
     ''', whereArgs);
 
+    if (!mounted) return;
     setState(() {
       transactions = listResult;
       isLoading = false;
@@ -118,35 +120,62 @@ class _HistoryScreenState extends State<HistoryScreen> {
     await db.delete('transactions');
     await db.delete('transaction_items');
 
+    if (!mounted) return;
     setState(() {
       transactions.clear();
     });
 
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text("Data transaksi berhasil direset")),
+    showWarungToast(
+      context,
+      title: 'Riwayat direset',
+      description: 'Semua data transaksi berhasil dihapus.',
+      type: WarungToastType.success,
     );
   }
 
   void _confirmReset() {
     showDialog(
       context: context,
-      builder: (context) => AlertDialog(
-        title: const Text("Konfirmasi Reset"),
-        content: const Text(
-          "Apakah Anda yakin ingin menghapus semua data transaksi?",
+      builder: (dialogContext) => AlertDialog(
+        backgroundColor: Colors.white,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        title: Text(
+          'Konfirmasi Reset',
+          style: GoogleFonts.plusJakartaSans(
+            fontSize: 18,
+            fontWeight: FontWeight.w700,
+            color: const Color(0xFF09090B),
+          ),
+        ),
+        content: Text(
+          'Apakah Anda yakin ingin menghapus semua data transaksi?',
+          style: GoogleFonts.plusJakartaSans(
+            fontSize: 14,
+            color: const Color(0xFF4B5563),
+          ),
         ),
         actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text("Batal"),
-          ),
-          ElevatedButton(
-            onPressed: () {
-              Navigator.pop(context);
-              _resetTransactions();
-            },
-            style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
-            child: const Text("Hapus"),
+          Row(
+            children: [
+              Expanded(
+                child: FButton(
+                  style: FButtonStyle.outline(),
+                  onPress: () => Navigator.pop(dialogContext),
+                  child: const Text('Batal'),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: FButton(
+                  style: FButtonStyle.destructive(),
+                  onPress: () {
+                    Navigator.pop(dialogContext);
+                    _resetTransactions();
+                  },
+                  child: const Text('Hapus'),
+                ),
+              ),
+            ],
           ),
         ],
       ),
@@ -156,17 +185,19 @@ class _HistoryScreenState extends State<HistoryScreen> {
   /// ================= EXPORT PDF RINGKAS =================
   Future<void> _exportPDF() async {
     if (transactions.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text("Tidak ada data transaksi untuk dicetak")),
+      showWarungToast(
+        context,
+        title: 'Data kosong',
+        description: 'Tidak ada data transaksi untuk dicetak.',
+        type: WarungToastType.warning,
       );
       return;
     }
 
-    // Show loading
     showDialog(
       context: context,
       barrierDismissible: false,
-      builder: (context) => const Center(child: CircularProgressIndicator()),
+      builder: (_) => const Center(child: CircularProgressIndicator()),
     );
 
     final pdf = pw.Document();
@@ -176,7 +207,6 @@ class _HistoryScreenState extends State<HistoryScreen> {
       decimalDigits: 0,
     );
 
-    // Load semua detail transaksi dengan nomor urut per hari
     List<Map<String, dynamic>> detailedTransactions = [];
     for (var trx in transactions) {
       final items = await _getTransactionItems(trx['id']);
@@ -193,7 +223,6 @@ class _HistoryScreenState extends State<HistoryScreen> {
         pageFormat: PdfPageFormat.a4,
         margin: const pw.EdgeInsets.all(20),
         build: (context) => [
-          /// ===== HEADER =====
           pw.Center(
             child: pw.Column(
               children: [
@@ -214,10 +243,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
               ],
             ),
           ),
-
           pw.SizedBox(height: 10),
-
-          /// ===== INFO =====
           pw.Row(
             mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
             children: [
@@ -232,21 +258,17 @@ class _HistoryScreenState extends State<HistoryScreen> {
                 ),
             ],
           ),
-
           pw.SizedBox(height: 12),
-
-          /// ===== TABEL RINGKAS SEMUA TRANSAKSI =====
           pw.Table(
             border: pw.TableBorder.all(color: PdfColors.grey400, width: 0.5),
             columnWidths: {
-              0: const pw.FixedColumnWidth(30), // No
-              1: const pw.FixedColumnWidth(80), // Tanggal
-              2: const pw.FlexColumnWidth(3), // Produk
-              3: const pw.FixedColumnWidth(50), // Qty
-              4: const pw.FixedColumnWidth(70), // Total
+              0: const pw.FixedColumnWidth(30),
+              1: const pw.FixedColumnWidth(80),
+              2: const pw.FlexColumnWidth(3),
+              3: const pw.FixedColumnWidth(50),
+              4: const pw.FixedColumnWidth(70),
             },
             children: [
-              /// Header Tabel
               pw.TableRow(
                 decoration: const pw.BoxDecoration(color: PdfColors.grey300),
                 children: [
@@ -257,8 +279,6 @@ class _HistoryScreenState extends State<HistoryScreen> {
                   _tableHeader("Total"),
                 ],
               ),
-
-              /// Data Transaksi
               ...detailedTransactions.expand((data) {
                 final trx = data['transaction'];
                 final items = data['items'] as List<Map<String, dynamic>>;
@@ -267,7 +287,6 @@ class _HistoryScreenState extends State<HistoryScreen> {
                   'dd/MM HH:mm',
                 ).format(DateTime.parse(trx['created_at']));
 
-                // Buat list rows untuk transaksi ini
                 List<pw.TableRow> rows = [];
 
                 for (int i = 0; i < items.length; i++) {
@@ -280,25 +299,20 @@ class _HistoryScreenState extends State<HistoryScreen> {
                   rows.add(
                     pw.TableRow(
                       children: [
-                        // Nomor transaksi hanya di baris pertama
                         i == 0
                             ? _tableCell(
                                 "#$dailyNumber",
                                 align: pw.TextAlign.center,
                               )
                             : _tableCell(""),
-                        // Tanggal hanya di baris pertama
                         i == 0
                             ? _tableCell(
                                 transactionDate,
                                 align: pw.TextAlign.center,
                               )
                             : _tableCell(""),
-                        // Nama produk
                         _tableCell(item['name']),
-                        // Quantity
                         _tableCell("$qtyStr $unit", align: pw.TextAlign.center),
-                        // Total hanya di baris pertama
                         i == 0
                             ? _tableCell(
                                 formatCurrency.format(trx['total_amount']),
@@ -312,30 +326,16 @@ class _HistoryScreenState extends State<HistoryScreen> {
 
                 return rows;
               }),
-
-              /// Row Total
               pw.TableRow(
                 decoration: const pw.BoxDecoration(color: PdfColors.grey200),
                 children: [
                   pw.Padding(
                     padding: const pw.EdgeInsets.all(8),
-                    child: pw.Text(
-                      "",
-                      style: pw.TextStyle(
-                        fontWeight: pw.FontWeight.bold,
-                        fontSize: 10,
-                      ),
-                    ),
+                    child: pw.Text(""),
                   ),
                   pw.Padding(
                     padding: const pw.EdgeInsets.all(8),
-                    child: pw.Text(
-                      "",
-                      style: pw.TextStyle(
-                        fontWeight: pw.FontWeight.bold,
-                        fontSize: 10,
-                      ),
-                    ),
+                    child: pw.Text(""),
                   ),
                   pw.Padding(
                     padding: const pw.EdgeInsets.all(8),
@@ -375,10 +375,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
               ),
             ],
           ),
-
           pw.SizedBox(height: 16),
-
-          /// ===== FOOTER =====
           pw.Center(
             child: pw.Text(
               "Terima kasih - TOKO RIZKI",
@@ -389,7 +386,6 @@ class _HistoryScreenState extends State<HistoryScreen> {
       ),
     );
 
-    // Close loading
     if (mounted) {
       Navigator.pop(context);
       await Printing.layoutPdf(onLayout: (format) async => pdf.save());
@@ -427,7 +423,6 @@ class _HistoryScreenState extends State<HistoryScreen> {
     }
   }
 
-  /// ✅ Reset filter (tampilkan semua)
   void _resetFilter() {
     setState(() {
       selectedRange = null;
@@ -445,298 +440,302 @@ class _HistoryScreenState extends State<HistoryScreen> {
     );
 
     return Scaffold(
-      backgroundColor: Colors.grey.shade100,
+      backgroundColor: const Color(0xFFF6F7F9),
       appBar: AppBar(
         elevation: 0,
+        scrolledUnderElevation: 0,
+        backgroundColor: Colors.white,
+        leading: IconButton(
+          icon: const Icon(FIcons.arrowLeft, color: Color(0xFF09090B)),
+          onPressed: () => Navigator.pop(context),
+        ),
         title: Text(
-          "Riwayat Transaksi",
-          style: GoogleFonts.poppins(
-            fontWeight: FontWeight.w600,
-            color: const Color.fromARGB(255, 0, 0, 0),
+          'Riwayat Transaksi',
+          style: GoogleFonts.plusJakartaSans(
+            fontWeight: FontWeight.w700,
+            color: const Color(0xFF09090B),
+            fontSize: 18,
           ),
         ),
         centerTitle: true,
-        flexibleSpace: Container(
-          decoration: const BoxDecoration(
-            image: DecorationImage(
-              image: AssetImage("assets/images/bgwarung2.jpg"),
-              fit: BoxFit.cover,
-            ),
-          ),
-        ),
-        backgroundColor: Colors.transparent,
         actions: [
           IconButton(
-            icon: const Icon(Icons.delete_forever, color: Colors.white),
-            tooltip: "Reset Data",
+            icon: const Icon(FIcons.trash2, color: Color(0xFFDC2626)),
+            tooltip: 'Reset Data',
             onPressed: _confirmReset,
           ),
         ],
       ),
-
       body: isLoading
           ? const Center(child: CircularProgressIndicator())
           : RefreshIndicator(
               onRefresh: _loadTransactions,
+              color: const Color(0xFFD9A638),
               child: SingleChildScrollView(
                 physics: const AlwaysScrollableScrollPhysics(),
-                child: Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      /// ===== INFO PERIODE =====
-                      Container(
-                        padding: const EdgeInsets.all(16),
-                        decoration: BoxDecoration(
-                          color: Colors.white,
-                          borderRadius: BorderRadius.circular(14),
-                          boxShadow: [
-                            BoxShadow(
-                              color: Colors.black12.withOpacity(0.05),
-                              blurRadius: 8,
-                              offset: const Offset(0, 4),
-                            ),
-                          ],
-                        ),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Row(
-                              children: [
-                                const Icon(
-                                  Icons.calendar_today,
-                                  color: Colors.blueAccent,
-                                  size: 20,
-                                ),
-                                const SizedBox(width: 8),
-                                Text(
-                                  "Periode Laporan",
-                                  style: GoogleFonts.poppins(
-                                    fontSize: 14,
-                                    fontWeight: FontWeight.w600,
-                                    color: Colors.black87,
-                                  ),
-                                ),
-                              ],
-                            ),
-                            const SizedBox(height: 12),
-                            Text(
-                              selectedRange != null
-                                  ? "${DateFormat('dd MMM yyyy').format(selectedRange!.start)} - ${DateFormat('dd MMM yyyy').format(selectedRange!.end)}"
-                                  : "Semua Transaksi",
-                              style: GoogleFonts.poppins(
-                                fontSize: 16,
-                                fontWeight: FontWeight.bold,
-                                color: Colors.blueAccent,
-                              ),
-                            ),
-                            const SizedBox(height: 12),
-                            Row(
-                              children: [
-                                Expanded(
-                                  child: OutlinedButton.icon(
-                                    icon: const Icon(Icons.date_range),
-                                    label: Text(
-                                      selectedRange != null
-                                          ? "Ubah Periode"
-                                          : "Pilih Periode",
-                                      style: GoogleFonts.poppins(),
-                                    ),
-                                    style: OutlinedButton.styleFrom(
-                                      padding: const EdgeInsets.symmetric(
-                                        vertical: 12,
-                                      ),
-                                      side: const BorderSide(
-                                        color: Colors.blueAccent,
-                                      ),
-                                      shape: RoundedRectangleBorder(
-                                        borderRadius: BorderRadius.circular(10),
-                                      ),
-                                    ),
-                                    onPressed: _pickDateRange,
-                                  ),
-                                ),
-                                if (selectedRange != null) ...[
-                                  const SizedBox(width: 8),
-                                  IconButton(
-                                    icon: const Icon(Icons.close),
-                                    color: Colors.red,
-                                    tooltip: "Reset Filter",
-                                    onPressed: _resetFilter,
-                                  ),
-                                ],
-                              ],
-                            ),
-                          ],
-                        ),
+                padding: const EdgeInsets.all(18),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    // Info Periode
+                    Container(
+                      padding: const EdgeInsets.all(18),
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(18),
+                        boxShadow: [
+                          BoxShadow(
+                            color: Colors.black.withValues(alpha: 0.03),
+                            blurRadius: 10,
+                            offset: const Offset(0, 4),
+                          ),
+                        ],
                       ),
-
-                      const SizedBox(height: 20),
-
-                      /// ===== RINGKASAN =====
-                      Row(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Expanded(
-                            child: _buildSummaryCard(
-                              title: "Total Transaksi",
-                              value: "$totalTransactions",
-                              color: Colors.orange,
-                              icon: Icons.receipt_long,
+                          Row(
+                            children: [
+                              Container(
+                                padding: const EdgeInsets.all(8),
+                                decoration: BoxDecoration(
+                                  color: const Color(0xFFFAF6EB),
+                                  borderRadius: BorderRadius.circular(10),
+                                ),
+                                child: const Icon(
+                                  FIcons.calendar,
+                                  color: Color(0xFFB7841E),
+                                  size: 18,
+                                ),
+                              ),
+                              const SizedBox(width: 10),
+                              Text(
+                                'Periode Laporan',
+                                style: GoogleFonts.plusJakartaSans(
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.w600,
+                                  color: const Color(0xFF4B5563),
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 12),
+                          Text(
+                            selectedRange != null
+                                ? '${DateFormat('dd MMM yyyy').format(selectedRange!.start)} - ${DateFormat('dd MMM yyyy').format(selectedRange!.end)}'
+                                : 'Semua Transaksi',
+                            style: GoogleFonts.plusJakartaSans(
+                              fontSize: 17,
+                              fontWeight: FontWeight.w800,
+                              color: const Color(0xFF09090B),
                             ),
+                          ),
+                          const SizedBox(height: 14),
+                          Row(
+                            children: [
+                              Expanded(
+                                child: FButton(
+                                  style: FButtonStyle.outline(),
+                                  prefix: const Icon(
+                                    FIcons.calendarRange,
+                                    size: 17,
+                                  ),
+                                  onPress: _pickDateRange,
+                                  child: Text(
+                                    selectedRange != null
+                                        ? 'Ubah Periode'
+                                        : 'Pilih Periode',
+                                  ),
+                                ),
+                              ),
+                              if (selectedRange != null) ...[
+                                const SizedBox(width: 8),
+                                IconButton(
+                                  icon: const Icon(
+                                    FIcons.x,
+                                    color: Color(0xFFDC2626),
+                                  ),
+                                  tooltip: 'Reset Filter',
+                                  onPressed: _resetFilter,
+                                ),
+                              ],
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+
+                    // Ringkasan
+                    Row(
+                      children: [
+                        Expanded(
+                          child: _buildSummaryCard(
+                            title: 'Total Transaksi',
+                            value: '$totalTransactions',
+                            icon: FIcons.receipt,
+                            accentColor: const Color(0xFF09090B),
+                            bgColor: const Color(0xFFF3F4F6),
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: _buildSummaryCard(
+                            title: 'Total Pendapatan',
+                            value: formatCurrency.format(totalRevenue),
+                            icon: FIcons.wallet,
+                            accentColor: const Color(0xFFB7841E),
+                            bgColor: const Color(0xFFFAF6EB),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 16),
+
+                    // Export PDF Card
+                    Container(
+                      padding: const EdgeInsets.all(22),
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(18),
+                        boxShadow: [
+                          BoxShadow(
+                            color: Colors.black.withValues(alpha: 0.03),
+                            blurRadius: 10,
+                            offset: const Offset(0, 4),
+                          ),
+                        ],
+                      ),
+                      child: Column(
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.all(16),
+                            decoration: const BoxDecoration(
+                              color: Color(0xFFFAF6EB),
+                              shape: BoxShape.circle,
+                            ),
+                            child: const Icon(
+                              FIcons.fileText,
+                              size: 36,
+                              color: Color(0xFFB7841E),
+                            ),
+                          ),
+                          const SizedBox(height: 16),
+                          Text(
+                            'Export Laporan PDF',
+                            style: GoogleFonts.plusJakartaSans(
+                              fontSize: 18,
+                              fontWeight: FontWeight.w800,
+                              color: const Color(0xFF09090B),
+                            ),
+                          ),
+                          const SizedBox(height: 6),
+                          Text(
+                            transactions.isEmpty
+                                ? 'Tidak ada data untuk dicetak'
+                                : 'Cetak semua transaksi dalam 1 tabel ringkas (hemat kertas)',
+                            textAlign: TextAlign.center,
+                            style: GoogleFonts.plusJakartaSans(
+                              fontSize: 13.5,
+                              color: const Color(0xFF4B5563),
+                            ),
+                          ),
+                          const SizedBox(height: 20),
+                          FButton(
+                            onPress: transactions.isEmpty ? null : _exportPDF,
+                            prefix: const Icon(
+                              FIcons.download,
+                              size: 18,
+                              color: Color(0xFFF2D06B),
+                            ),
+                            child: const Text('Cetak Laporan PDF'),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+
+                    // Info Banner
+                    Container(
+                      padding: const EdgeInsets.all(14),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFFAF6EB),
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                      child: Row(
+                        children: [
+                          const Icon(
+                            FIcons.info,
+                            color: Color(0xFFB7841E),
+                            size: 20,
                           ),
                           const SizedBox(width: 12),
                           Expanded(
-                            child: _buildSummaryCard(
-                              title: "Total Pendapatan",
-                              value: formatCurrency.format(totalRevenue),
-                              color: Colors.green,
-                              icon: Icons.attach_money,
+                            child: Text(
+                              'Laporan PDF akan menampilkan semua transaksi dalam 1 tabel ringkas dengan detail produk per transaksi.',
+                              style: GoogleFonts.plusJakartaSans(
+                                fontSize: 12.5,
+                                fontWeight: FontWeight.w500,
+                                color: const Color(0xFF78350F),
+                              ),
                             ),
                           ),
                         ],
                       ),
-
-                      const SizedBox(height: 24),
-
-                      /// ===== TOMBOL EXPORT PDF =====
-                      Container(
-                        padding: const EdgeInsets.all(20),
-                        decoration: BoxDecoration(
-                          color: Colors.white,
-                          borderRadius: BorderRadius.circular(14),
-                          boxShadow: [
-                            BoxShadow(
-                              color: Colors.black12.withOpacity(0.05),
-                              blurRadius: 8,
-                              offset: const Offset(0, 4),
-                            ),
-                          ],
-                        ),
-                        child: Column(
-                          children: [
-                            Icon(
-                              Icons.picture_as_pdf,
-                              size: 64,
-                              color: Colors.red.shade400,
-                            ),
-                            const SizedBox(height: 16),
-                            Text(
-                              "Export Laporan PDF Ringkas",
-                              style: GoogleFonts.poppins(
-                                fontSize: 18,
-                                fontWeight: FontWeight.bold,
-                              ),
-                            ),
-                            const SizedBox(height: 8),
-                            Text(
-                              transactions.isEmpty
-                                  ? "Tidak ada data untuk dicetak"
-                                  : "Cetak semua transaksi dalam 1 tabel ringkas (hemat kertas)",
-                              textAlign: TextAlign.center,
-                              style: GoogleFonts.poppins(
-                                fontSize: 13,
-                                color: Colors.grey,
-                              ),
-                            ),
-                            const SizedBox(height: 20),
-                            SizedBox(
-                              width: double.infinity,
-                              height: 50,
-                              child: ElevatedButton.icon(
-                                icon: const Icon(Icons.download),
-                                label: Text(
-                                  "Cetak Laporan PDF",
-                                  style: GoogleFonts.poppins(
-                                    fontSize: 16,
-                                    fontWeight: FontWeight.w600,
-                                  ),
-                                ),
-                                style: ElevatedButton.styleFrom(
-                                  backgroundColor: Colors.red.shade400,
-                                  foregroundColor: Colors.white,
-                                  shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(12),
-                                  ),
-                                  elevation: 2,
-                                ),
-                                onPressed: transactions.isEmpty
-                                    ? null
-                                    : _exportPDF,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-
-                      const SizedBox(height: 20),
-
-                      /// ===== INFO =====
-                      Container(
-                        padding: const EdgeInsets.all(16),
-                        decoration: BoxDecoration(
-                          color: Colors.blue.shade50,
-                          borderRadius: BorderRadius.circular(12),
-                          border: Border.all(color: Colors.blue.shade200),
-                        ),
-                        child: Row(
-                          children: [
-                            Icon(
-                              Icons.info_outline,
-                              color: Colors.blue.shade700,
-                              size: 24,
-                            ),
-                            const SizedBox(width: 12),
-                            Expanded(
-                              child: Text(
-                                "Laporan PDF akan menampilkan semua transaksi dalam 1 tabel ringkas dengan detail produk per transaksi",
-                                style: GoogleFonts.poppins(
-                                  fontSize: 12,
-                                  color: Colors.blue.shade900,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
+                    ),
+                  ],
                 ),
               ),
             ),
     );
   }
 
-  /// Widget untuk ringkasan
   Widget _buildSummaryCard({
     required String title,
     required String value,
-    required Color color,
     required IconData icon,
+    required Color accentColor,
+    required Color bgColor,
   }) {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: color.withOpacity(0.1),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: color.withOpacity(0.3)),
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.03),
+            blurRadius: 10,
+            offset: const Offset(0, 4),
+          ),
+        ],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(icon, color: color, size: 30),
-          const SizedBox(height: 8),
-          Text(
-            title,
-            style: GoogleFonts.poppins(fontSize: 12, color: Colors.black54),
+          Container(
+            padding: const EdgeInsets.all(9),
+            decoration: BoxDecoration(
+              color: bgColor,
+              borderRadius: BorderRadius.circular(11),
+            ),
+            child: Icon(icon, color: accentColor, size: 20),
           ),
-          const SizedBox(height: 4),
+          const SizedBox(height: 12),
           Text(
             value,
-            style: GoogleFonts.poppins(
-              fontSize: 16,
-              fontWeight: FontWeight.bold,
-              color: color,
+            style: GoogleFonts.plusJakartaSans(
+              fontSize: 18,
+              fontWeight: FontWeight.w800,
+              color: const Color(0xFF09090B),
+            ),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            title,
+            style: GoogleFonts.plusJakartaSans(
+              fontSize: 12.5,
+              color: const Color(0xFF4B5563),
             ),
           ),
         ],

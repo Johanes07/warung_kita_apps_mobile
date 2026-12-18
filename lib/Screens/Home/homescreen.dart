@@ -406,60 +406,130 @@ class _HomeScreenState extends State<HomeScreen> {
 
                       const SizedBox(height: 18),
 
-                      // Status Printer Banner (Tappable)
-                      Material(
-                        color: printerService.connected
-                            ? const Color(0xFFECFDF5)
-                            : const Color(0xFFFFFBEB),
-                        borderRadius: BorderRadius.circular(14),
-                        child: InkWell(
-                          borderRadius: BorderRadius.circular(14),
-                          onTap: () {
-                            if (printerService.connected) {
-                              _showPrinterStatusDialog();
-                            } else {
-                              _showPrinterConnectionDialog();
-                            }
-                          },
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 14,
-                              vertical: 12,
+                      // Status Printer Card (Interactive)
+                      Container(
+                        decoration: BoxDecoration(
+                          color: Colors.white,
+                          borderRadius: BorderRadius.circular(16),
+                          boxShadow: [
+                            BoxShadow(
+                              color: Colors.black.withValues(alpha: 0.03),
+                              blurRadius: 10,
+                              offset: const Offset(0, 4),
                             ),
-                            child: Row(
-                              children: [
-                                Icon(
-                                  printerService.connected
-                                      ? FIcons.circleCheck
-                                      : FIcons.triangleAlert,
-                                  size: 18,
-                                  color: printerService.connected
-                                      ? const Color(0xFF16A34A)
-                                      : const Color(0xFFD97706),
-                                ),
-                                const SizedBox(width: 10),
-                                Expanded(
-                                  child: Text(
-                                    printerService.connected
-                                        ? 'Printer terhubung: ${printerService.selectedDevice?.name}'
-                                        : 'Printer belum terhubung. Tap untuk koneksi.',
-                                    style: GoogleFonts.plusJakartaSans(
-                                      fontSize: 13,
-                                      fontWeight: FontWeight.w600,
+                          ],
+                        ),
+                        child: Material(
+                          color: Colors.transparent,
+                          borderRadius: BorderRadius.circular(16),
+                          child: InkWell(
+                            borderRadius: BorderRadius.circular(16),
+                            onTap: () {
+                              if (printerService.connected) {
+                                _showPrinterStatusDialog();
+                              } else {
+                                _showPrinterConnectionDialog();
+                              }
+                            },
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 14,
+                                vertical: 12,
+                              ),
+                              child: Row(
+                                children: [
+                                  Container(
+                                    padding: const EdgeInsets.all(10),
+                                    decoration: BoxDecoration(
                                       color: printerService.connected
-                                          ? const Color(0xFF166534)
-                                          : const Color(0xFF92400E),
+                                          ? const Color(0xFFECFDF5)
+                                          : const Color(0xFFFAF6EB),
+                                      borderRadius: BorderRadius.circular(12),
+                                    ),
+                                    child: Icon(
+                                      FIcons.printer,
+                                      size: 20,
+                                      color: printerService.connected
+                                          ? const Color(0xFF16A34A)
+                                          : const Color(0xFFB7841E),
                                     ),
                                   ),
-                                ),
-                                Icon(
-                                  FIcons.chevronRight,
-                                  size: 16,
-                                  color: printerService.connected
-                                      ? const Color(0xFF16A34A)
-                                      : const Color(0xFFD97706),
-                                ),
-                              ],
+                                  const SizedBox(width: 12),
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Text(
+                                          printerService.connected
+                                              ? 'Printer Terhubung'
+                                              : 'Printer Belum Terhubung',
+                                          style: GoogleFonts.plusJakartaSans(
+                                            fontSize: 13.5,
+                                            fontWeight: FontWeight.w700,
+                                            color: const Color(0xFF09090B),
+                                          ),
+                                        ),
+                                        const SizedBox(height: 2),
+                                        Text(
+                                          printerService.connected
+                                              ? (printerService
+                                                      .selectedDevice?.name ??
+                                                  'Siap mencetak struk')
+                                              : 'Tap untuk menghubungkan Bluetooth',
+                                          style: GoogleFonts.plusJakartaSans(
+                                            fontSize: 12,
+                                            color: const Color(0xFF4B5563),
+                                          ),
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                  const SizedBox(width: 8),
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 10,
+                                      vertical: 6,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: printerService.connected
+                                          ? const Color(0xFFECFDF5)
+                                          : const Color(0xFF09090B),
+                                      borderRadius: BorderRadius.circular(10),
+                                    ),
+                                    child: Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        if (printerService.connected) ...[
+                                          Container(
+                                            width: 6,
+                                            height: 6,
+                                            decoration: const BoxDecoration(
+                                              color: Color(0xFF16A34A),
+                                              shape: BoxShape.circle,
+                                            ),
+                                          ),
+                                          const SizedBox(width: 5),
+                                        ],
+                                        Text(
+                                          printerService.connected
+                                              ? 'Aktif'
+                                              : 'Sambung',
+                                          style: GoogleFonts.plusJakartaSans(
+                                            fontSize: 11.5,
+                                            fontWeight: FontWeight.w700,
+                                            color: printerService.connected
+                                                ? const Color(0xFF166534)
+                                                : const Color(0xFFF2D06B),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ],
+                              ),
                             ),
                           ),
                         ),

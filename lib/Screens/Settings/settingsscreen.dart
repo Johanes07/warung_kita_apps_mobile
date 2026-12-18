@@ -1,9 +1,11 @@
+import 'dart:io';
 import 'package:flutter/material.dart';
+import 'package:forui/forui.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
-import 'package:warung_kita/services/backup_service.dart';
 import 'package:warung_kita/db/database_helper.dart';
-import 'dart:io';
+import 'package:warung_kita/services/backup_service.dart';
+import 'package:warung_kita/utils/toast_helper.dart';
 
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key});
@@ -26,6 +28,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   Future<void> _loadBackupFiles() async {
     setState(() => isLoading = true);
     final files = await backupService.getBackupFiles();
+    if (!mounted) return;
     setState(() {
       backupFiles = files;
       isLoading = false;
@@ -36,6 +39,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     setState(() => isLoading = true);
     await backupService.backupDatabase(context);
     await _loadBackupFiles();
+    if (!mounted) return;
     setState(() => isLoading = false);
   }
 
@@ -43,55 +47,99 @@ class _SettingsScreenState extends State<SettingsScreen> {
     setState(() => isLoading = true);
     final success = await backupService.restoreDatabase(context);
     if (success && mounted) {
-      // Show dialog to restart app
-      showDialog(
-        context: context,
-        barrierDismissible: false,
-        builder: (context) => AlertDialog(
-          title: const Text('Restart Aplikasi'),
-          content: const Text(
-            'Database berhasil di-restore. Silakan tutup dan buka kembali aplikasi.',
-          ),
-          actions: [
-            ElevatedButton(
-              onPressed: () {
-                Navigator.pop(context);
-                // Exit app
-                exit(0);
-              },
-              child: const Text('OK'),
-            ),
-          ],
-        ),
+      _showRestartDialog(
+        'Database berhasil di-restore. Silakan tutup dan buka kembali aplikasi.',
       );
     }
+    if (!mounted) return;
     setState(() => isLoading = false);
+  }
+
+  void _showRestartDialog(String message) {
+    showDialog(
+      context: context,
+      barrierDismissible: false,
+      builder: (dialogContext) => AlertDialog(
+        backgroundColor: Colors.white,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        title: Text(
+          'Restart Aplikasi',
+          style: GoogleFonts.plusJakartaSans(
+            fontSize: 18,
+            fontWeight: FontWeight.w700,
+            color: const Color(0xFF09090B),
+          ),
+        ),
+        content: Text(
+          message,
+          style: GoogleFonts.plusJakartaSans(
+            fontSize: 14,
+            color: const Color(0xFF4B5563),
+          ),
+        ),
+        actions: [
+          FButton(
+            onPress: () {
+              Navigator.pop(dialogContext);
+              exit(0);
+            },
+            child: const Text('OK'),
+          ),
+        ],
+      ),
+    );
   }
 
   Future<void> _resetDatabase() async {
     final confirm = await showDialog<bool>(
       context: context,
-      builder: (context) => AlertDialog(
-        title: Text(
-          '⚠️ Reset Database',
-          style: GoogleFonts.poppins(fontWeight: FontWeight.bold),
+      builder: (dialogContext) => AlertDialog(
+        backgroundColor: Colors.white,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        title: Row(
+          children: [
+            const Icon(
+              FIcons.triangleAlert,
+              color: Color(0xFFDC2626),
+              size: 22,
+            ),
+            const SizedBox(width: 8),
+            Text(
+              'Reset Database',
+              style: GoogleFonts.plusJakartaSans(
+                fontSize: 18,
+                fontWeight: FontWeight.w700,
+                color: const Color(0xFF09090B),
+              ),
+            ),
+          ],
         ),
         content: Text(
           'Ini akan menghapus SEMUA data dan membuat database baru.\n\nSemua produk, transaksi, dan user akan hilang!\n\nYakin ingin melanjutkan?',
-          style: GoogleFonts.poppins(),
+          style: GoogleFonts.plusJakartaSans(
+            fontSize: 14,
+            color: const Color(0xFF4B5563),
+          ),
         ),
         actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text('Batal'),
-          ),
-          ElevatedButton(
-            onPressed: () => Navigator.pop(context, true),
-            style: ElevatedButton.styleFrom(
-              backgroundColor: Colors.red,
-              foregroundColor: Colors.white,
-            ),
-            child: const Text('Ya, Reset'),
+          Row(
+            children: [
+              Expanded(
+                child: FButton(
+                  style: FButtonStyle.outline(),
+                  onPress: () => Navigator.pop(dialogContext, false),
+                  child: const Text('Batal'),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: FButton(
+                  style: FButtonStyle.destructive(),
+                  onPress: () => Navigator.pop(dialogContext, true),
+                  child: const Text('Ya, Reset'),
+                ),
+              ),
+            ],
           ),
         ],
       ),
@@ -103,42 +151,30 @@ class _SettingsScreenState extends State<SettingsScreen> {
         await DatabaseHelper.instance.recreateDatabase();
 
         if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text('Database berhasil direset!'),
-              backgroundColor: Colors.green,
-            ),
+          showWarungToast(
+            context,
+            title: 'Database direset!',
+            description: 'Database baru telah dibuat.',
+            type: WarungToastType.success,
           );
 
-          // Show dialog to restart app
-          showDialog(
-            context: context,
-            barrierDismissible: false,
-            builder: (context) => AlertDialog(
-              title: const Text('Restart Aplikasi'),
-              content: const Text(
-                'Database berhasil direset. Silakan tutup dan buka kembali aplikasi.',
-              ),
-              actions: [
-                ElevatedButton(
-                  onPressed: () {
-                    Navigator.pop(context);
-                    exit(0);
-                  },
-                  child: const Text('OK'),
-                ),
-              ],
-            ),
+          _showRestartDialog(
+            'Database berhasil direset. Silakan tutup dan buka kembali aplikasi.',
           );
         }
       } catch (e) {
         if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text('Error: $e'), backgroundColor: Colors.red),
+          showWarungToast(
+            context,
+            title: 'Gagal mereset database',
+            description: '$e',
+            type: WarungToastType.error,
           );
         }
       } finally {
-        setState(() => isLoading = false);
+        if (mounted) {
+          setState(() => isLoading = false);
+        }
       }
     }
   }
@@ -149,345 +185,237 @@ class _SettingsScreenState extends State<SettingsScreen> {
     return '${(bytes / (1024 * 1024)).toStringAsFixed(1)} MB';
   }
 
+  Widget _buildSettingSection({
+    required IconData icon,
+    required Color iconColor,
+    required Color iconBg,
+    required String title,
+    required String subtitle,
+    required Widget child,
+  }) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(18),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.03),
+            blurRadius: 10,
+            offset: const Offset(0, 4),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.all(11),
+                decoration: BoxDecoration(
+                  color: iconBg,
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Icon(icon, color: iconColor, size: 24),
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      style: GoogleFonts.plusJakartaSans(
+                        fontSize: 17,
+                        fontWeight: FontWeight.w800,
+                        color: const Color(0xFF09090B),
+                      ),
+                    ),
+                    Text(
+                      subtitle,
+                      style: GoogleFonts.plusJakartaSans(
+                        fontSize: 12.5,
+                        color: const Color(0xFF4B5563),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 16),
+          child,
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.grey.shade100,
+      backgroundColor: const Color(0xFFF6F7F9),
       appBar: AppBar(
         elevation: 0,
+        scrolledUnderElevation: 0,
+        backgroundColor: Colors.white,
+        leading: IconButton(
+          icon: const Icon(FIcons.arrowLeft, color: Color(0xFF09090B)),
+          onPressed: () => Navigator.pop(context),
+        ),
         title: Text(
           'Pengaturan',
-          style: GoogleFonts.poppins(
-            fontWeight: FontWeight.w600,
-            color: Colors.black,
+          style: GoogleFonts.plusJakartaSans(
+            fontWeight: FontWeight.w700,
+            color: const Color(0xFF09090B),
+            fontSize: 18,
           ),
         ),
-        backgroundColor: Colors.transparent,
-        iconTheme: const IconThemeData(color: Colors.black),
         centerTitle: true,
-        flexibleSpace: Container(
-          decoration: const BoxDecoration(
-            image: DecorationImage(
-              image: AssetImage("assets/images/bgwarung2.jpg"),
-              fit: BoxFit.cover,
-            ),
-          ),
-        ),
       ),
       body: isLoading
           ? const Center(child: CircularProgressIndicator())
           : SingleChildScrollView(
-              padding: const EdgeInsets.all(16),
+              padding: const EdgeInsets.all(18),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   // Backup Section
-                  Card(
-                    elevation: 2,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(16),
-                    ),
-                    child: Padding(
-                      padding: const EdgeInsets.all(20),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
-                            children: [
-                              Container(
-                                padding: const EdgeInsets.all(12),
-                                decoration: BoxDecoration(
-                                  color: Colors.blue.shade50,
-                                  borderRadius: BorderRadius.circular(12),
-                                ),
-                                child: Icon(
-                                  Icons.backup,
-                                  color: Colors.blue.shade700,
-                                  size: 32,
-                                ),
-                              ),
-                              const SizedBox(width: 16),
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      'Backup Database',
-                                      style: GoogleFonts.poppins(
-                                        fontSize: 18,
-                                        fontWeight: FontWeight.bold,
-                                      ),
-                                    ),
-                                    Text(
-                                      'Simpan data ke penyimpanan',
-                                      style: GoogleFonts.poppins(
-                                        fontSize: 12,
-                                        color: Colors.grey.shade600,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ],
+                  _buildSettingSection(
+                    icon: FIcons.databaseBackup,
+                    iconColor: const Color(0xFF09090B),
+                    iconBg: const Color(0xFFF3F4F6),
+                    title: 'Backup Database',
+                    subtitle: 'Simpan data ke penyimpanan',
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Text(
+                          'Backup database akan menyimpan semua data produk, transaksi, dan user ke folder Download.',
+                          style: GoogleFonts.plusJakartaSans(
+                            fontSize: 13.5,
+                            color: const Color(0xFF4B5563),
                           ),
-                          const SizedBox(height: 16),
-                          Text(
-                            'Backup database akan menyimpan semua data produk, transaksi, dan user ke folder Download.',
-                            style: GoogleFonts.poppins(
-                              fontSize: 13,
-                              color: Colors.grey.shade700,
-                            ),
+                        ),
+                        const SizedBox(height: 16),
+                        FButton(
+                          onPress: _backup,
+                          prefix: const Icon(
+                            FIcons.download,
+                            size: 18,
+                            color: Color(0xFFF2D06B),
                           ),
-                          const SizedBox(height: 16),
-                          SizedBox(
-                            width: double.infinity,
-                            child: ElevatedButton.icon(
-                              onPressed: _backup,
-                              icon: const Icon(Icons.save_alt),
-                              label: Text(
-                                'Backup Sekarang',
-                                style: GoogleFonts.poppins(
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
-                              style: ElevatedButton.styleFrom(
-                                backgroundColor: Colors.blue,
-                                foregroundColor: Colors.white,
-                                padding: const EdgeInsets.symmetric(
-                                  vertical: 14,
-                                ),
-                                shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(12),
-                                ),
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
+                          child: const Text('Backup Sekarang'),
+                        ),
+                      ],
                     ),
                   ),
                   const SizedBox(height: 16),
 
                   // Restore Section
-                  Card(
-                    elevation: 2,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(16),
-                    ),
-                    child: Padding(
-                      padding: const EdgeInsets.all(20),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
+                  _buildSettingSection(
+                    icon: FIcons.folderUp,
+                    iconColor: const Color(0xFFB7841E),
+                    iconBg: const Color(0xFFFAF6EB),
+                    title: 'Restore Database',
+                    subtitle: 'Pulihkan data dari file backup',
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.all(12),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFFEF2F2),
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          child: Row(
                             children: [
-                              Container(
-                                padding: const EdgeInsets.all(12),
-                                decoration: BoxDecoration(
-                                  color: Colors.orange.shade50,
-                                  borderRadius: BorderRadius.circular(12),
-                                ),
-                                child: Icon(
-                                  Icons.restore,
-                                  color: Colors.orange.shade700,
-                                  size: 32,
-                                ),
+                              const Icon(
+                                FIcons.triangleAlert,
+                                color: Color(0xFFDC2626),
+                                size: 18,
                               ),
-                              const SizedBox(width: 16),
+                              const SizedBox(width: 8),
                               Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      'Restore Database',
-                                      style: GoogleFonts.poppins(
-                                        fontSize: 18,
-                                        fontWeight: FontWeight.bold,
-                                      ),
-                                    ),
-                                    Text(
-                                      'Pulihkan data dari backup',
-                                      style: GoogleFonts.poppins(
-                                        fontSize: 12,
-                                        color: Colors.grey.shade600,
-                                      ),
-                                    ),
-                                  ],
+                                child: Text(
+                                  'Restore akan mengganti semua data yang ada!',
+                                  style: GoogleFonts.plusJakartaSans(
+                                    fontSize: 12.5,
+                                    color: const Color(0xFF991B1B),
+                                    fontWeight: FontWeight.w600,
+                                  ),
                                 ),
                               ),
                             ],
                           ),
-                          const SizedBox(height: 16),
-                          Container(
-                            padding: const EdgeInsets.all(12),
-                            decoration: BoxDecoration(
-                              color: Colors.red.shade50,
-                              borderRadius: BorderRadius.circular(8),
-                              border: Border.all(color: Colors.red.shade200),
-                            ),
-                            child: Row(
-                              children: [
-                                Icon(
-                                  Icons.warning_amber,
-                                  color: Colors.red.shade700,
-                                  size: 20,
-                                ),
-                                const SizedBox(width: 8),
-                                Expanded(
-                                  child: Text(
-                                    'Restore akan mengganti semua data yang ada!',
-                                    style: GoogleFonts.poppins(
-                                      fontSize: 12,
-                                      color: Colors.red.shade900,
-                                      fontWeight: FontWeight.w600,
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                          const SizedBox(height: 16),
-                          SizedBox(
-                            width: double.infinity,
-                            child: ElevatedButton.icon(
-                              onPressed: _restore,
-                              icon: const Icon(Icons.upload_file),
-                              label: Text(
-                                'Pilih File Backup',
-                                style: GoogleFonts.poppins(
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
-                              style: ElevatedButton.styleFrom(
-                                backgroundColor: Colors.orange,
-                                foregroundColor: Colors.white,
-                                padding: const EdgeInsets.symmetric(
-                                  vertical: 14,
-                                ),
-                                shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(12),
-                                ),
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
+                        ),
+                        const SizedBox(height: 16),
+                        FButton(
+                          style: FButtonStyle.outline(),
+                          prefix: const Icon(FIcons.upload, size: 18),
+                          onPress: _restore,
+                          child: const Text('Pilih File Backup'),
+                        ),
+                      ],
                     ),
                   ),
                   const SizedBox(height: 16),
 
                   // Reset Database Section
-                  Card(
-                    elevation: 2,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(16),
-                    ),
-                    child: Padding(
-                      padding: const EdgeInsets.all(20),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
+                  _buildSettingSection(
+                    icon: FIcons.trash2,
+                    iconColor: const Color(0xFFDC2626),
+                    iconBg: const Color(0xFFFEF2F2),
+                    title: 'Reset Database',
+                    subtitle: 'Hapus semua data & buat baru',
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.all(12),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFFEF2F2),
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          child: Row(
                             children: [
-                              Container(
-                                padding: const EdgeInsets.all(12),
-                                decoration: BoxDecoration(
-                                  color: Colors.red.shade50,
-                                  borderRadius: BorderRadius.circular(12),
-                                ),
-                                child: Icon(
-                                  Icons.delete_forever,
-                                  color: Colors.red.shade700,
-                                  size: 32,
-                                ),
+                              const Icon(
+                                FIcons.triangleAlert,
+                                color: Color(0xFFDC2626),
+                                size: 18,
                               ),
-                              const SizedBox(width: 16),
+                              const SizedBox(width: 8),
                               Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      'Reset Database',
-                                      style: GoogleFonts.poppins(
-                                        fontSize: 18,
-                                        fontWeight: FontWeight.bold,
-                                      ),
-                                    ),
-                                    Text(
-                                      'Hapus semua data & buat baru',
-                                      style: GoogleFonts.poppins(
-                                        fontSize: 12,
-                                        color: Colors.grey.shade600,
-                                      ),
-                                    ),
-                                  ],
+                                child: Text(
+                                  'PERHATIAN: Semua data akan hilang permanen!',
+                                  style: GoogleFonts.plusJakartaSans(
+                                    fontSize: 12.5,
+                                    color: const Color(0xFF991B1B),
+                                    fontWeight: FontWeight.w600,
+                                  ),
                                 ),
                               ),
                             ],
                           ),
-                          const SizedBox(height: 16),
-                          Container(
-                            padding: const EdgeInsets.all(12),
-                            decoration: BoxDecoration(
-                              color: Colors.red.shade50,
-                              borderRadius: BorderRadius.circular(8),
-                              border: Border.all(color: Colors.red.shade200),
-                            ),
-                            child: Row(
-                              children: [
-                                Icon(
-                                  Icons.warning_amber,
-                                  color: Colors.red.shade700,
-                                  size: 20,
-                                ),
-                                const SizedBox(width: 8),
-                                Expanded(
-                                  child: Text(
-                                    'PERHATIAN: Semua data akan hilang permanen!',
-                                    style: GoogleFonts.poppins(
-                                      fontSize: 12,
-                                      color: Colors.red.shade900,
-                                      fontWeight: FontWeight.w600,
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
+                        ),
+                        const SizedBox(height: 12),
+                        Text(
+                          'Gunakan fitur ini jika:\n• Database error atau corrupt\n• Ingin mulai dari awal\n• Setelah update struktur database',
+                          style: GoogleFonts.plusJakartaSans(
+                            fontSize: 13,
+                            height: 1.5,
+                            color: const Color(0xFF4B5563),
                           ),
-                          const SizedBox(height: 12),
-                          Text(
-                            'Gunakan fitur ini jika:\n• Database error atau corrupt\n• Ingin mulai dari awal\n• Setelah update struktur database',
-                            style: GoogleFonts.poppins(
-                              fontSize: 12,
-                              color: Colors.grey.shade700,
-                            ),
-                          ),
-                          const SizedBox(height: 16),
-                          SizedBox(
-                            width: double.infinity,
-                            child: ElevatedButton.icon(
-                              onPressed: _resetDatabase,
-                              icon: const Icon(Icons.delete_forever),
-                              label: Text(
-                                'Reset Database',
-                                style: GoogleFonts.poppins(
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
-                              style: ElevatedButton.styleFrom(
-                                backgroundColor: Colors.red,
-                                foregroundColor: Colors.white,
-                                padding: const EdgeInsets.symmetric(
-                                  vertical: 14,
-                                ),
-                                shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(12),
-                                ),
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
+                        ),
+                        const SizedBox(height: 16),
+                        FButton(
+                          style: FButtonStyle.destructive(),
+                          prefix: const Icon(FIcons.trash2, size: 18),
+                          onPress: _resetDatabase,
+                          child: const Text('Reset Database'),
+                        ),
+                      ],
                     ),
                   ),
                   const SizedBox(height: 24),
@@ -495,34 +423,38 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   // Backup Files List
                   Text(
                     'File Backup Tersedia',
-                    style: GoogleFonts.poppins(
-                      fontSize: 16,
-                      fontWeight: FontWeight.bold,
+                    style: GoogleFonts.plusJakartaSans(
+                      fontSize: 17,
+                      fontWeight: FontWeight.w800,
+                      color: const Color(0xFF09090B),
                     ),
                   ),
                   const SizedBox(height: 12),
                   backupFiles.isEmpty
-                      ? Card(
-                          child: Padding(
-                            padding: const EdgeInsets.all(32),
-                            child: Center(
-                              child: Column(
-                                children: [
-                                  Icon(
-                                    Icons.folder_open,
-                                    size: 64,
-                                    color: Colors.grey.shade300,
-                                  ),
-                                  const SizedBox(height: 16),
-                                  Text(
-                                    'Belum ada file backup',
-                                    style: GoogleFonts.poppins(
-                                      color: Colors.grey.shade600,
-                                    ),
-                                  ),
-                                ],
+                      ? Container(
+                          width: double.infinity,
+                          padding: const EdgeInsets.all(32),
+                          decoration: BoxDecoration(
+                            color: Colors.white,
+                            borderRadius: BorderRadius.circular(18),
+                          ),
+                          child: Column(
+                            children: [
+                              const Icon(
+                                FIcons.folderOpen,
+                                size: 44,
+                                color: Color(0xFF9CA3AF),
                               ),
-                            ),
+                              const SizedBox(height: 12),
+                              Text(
+                                'Belum ada file backup',
+                                style: GoogleFonts.plusJakartaSans(
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.w600,
+                                  color: const Color(0xFF4B5563),
+                                ),
+                              ),
+                            ],
                           ),
                         )
                       : ListView.builder(
@@ -538,31 +470,60 @@ class _SettingsScreenState extends State<SettingsScreen> {
                               'dd MMM yyyy, HH:mm',
                             ).format(stat.modified);
 
-                            return Card(
-                              margin: const EdgeInsets.only(bottom: 8),
-                              child: ListTile(
-                                leading: CircleAvatar(
-                                  backgroundColor: Colors.green.shade100,
-                                  child: Icon(
-                                    Icons.insert_drive_file,
-                                    color: Colors.green.shade700,
+                            return Container(
+                              margin: const EdgeInsets.only(bottom: 10),
+                              padding: const EdgeInsets.all(14),
+                              decoration: BoxDecoration(
+                                color: Colors.white,
+                                borderRadius: BorderRadius.circular(16),
+                              ),
+                              child: Row(
+                                children: [
+                                  Container(
+                                    padding: const EdgeInsets.all(10),
+                                    decoration: BoxDecoration(
+                                      color: const Color(0xFFECFDF5),
+                                      borderRadius: BorderRadius.circular(11),
+                                    ),
+                                    child: const Icon(
+                                      FIcons.fileCheck,
+                                      color: Color(0xFF16A34A),
+                                      size: 20,
+                                    ),
                                   ),
-                                ),
-                                title: Text(
-                                  fileName,
-                                  style: GoogleFonts.poppins(
-                                    fontSize: 13,
-                                    fontWeight: FontWeight.w600,
+                                  const SizedBox(width: 14),
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Text(
+                                          fileName,
+                                          style: GoogleFonts.plusJakartaSans(
+                                            fontSize: 13.5,
+                                            fontWeight: FontWeight.w700,
+                                            color: const Color(0xFF09090B),
+                                          ),
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                        ),
+                                        const SizedBox(height: 2),
+                                        Text(
+                                          '$modified • $fileSize',
+                                          style: GoogleFonts.plusJakartaSans(
+                                            fontSize: 12,
+                                            color: const Color(0xFF4B5563),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
                                   ),
-                                ),
-                                subtitle: Text(
-                                  '$modified • $fileSize',
-                                  style: GoogleFonts.poppins(fontSize: 11),
-                                ),
-                                trailing: const Icon(
-                                  Icons.check_circle,
-                                  color: Colors.green,
-                                ),
+                                  const Icon(
+                                    FIcons.circleCheck,
+                                    color: Color(0xFF16A34A),
+                                    size: 18,
+                                  ),
+                                ],
                               ),
                             );
                           },
