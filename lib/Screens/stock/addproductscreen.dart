@@ -1257,6 +1257,8 @@ class BarcodeScannerScreen extends StatefulWidget {
 }
 
 class _BarcodeScannerScreenState extends State<BarcodeScannerScreen> {
+  bool _isScanned = false;
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -1276,10 +1278,13 @@ class _BarcodeScannerScreenState extends State<BarcodeScannerScreen> {
       ),
       body: MobileScanner(
         onDetect: (capture) {
+          if (_isScanned) return;
           final List<Barcode> barcodes = capture.barcodes;
           for (final barcode in barcodes) {
-            if (barcode.rawValue != null) {
-              Navigator.pop(context, barcode.rawValue);
+            final value = barcode.rawValue;
+            if (value != null && value.isNotEmpty) {
+              _isScanned = true;
+              Navigator.pop(context, value);
               return;
             }
           }
