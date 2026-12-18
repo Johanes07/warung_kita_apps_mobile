@@ -5,6 +5,7 @@ import 'package:intl/intl.dart';
 import 'package:warung_kita/Screens/Cashier/cashierscreen.dart';
 import 'package:warung_kita/db/database_helper.dart';
 import 'package:warung_kita/services/printer_service.dart';
+import 'package:warung_kita/services/store_settings.dart';
 import 'package:warung_kita/utils/toast_helper.dart';
 
 class IncomeScreen extends StatefulWidget {
@@ -149,9 +150,16 @@ class _IncomeScreenState extends State<IncomeScreen> {
 
       final items = await _getTransactionItems(trx['id']);
       final dailyNumber = await _getDailyTransactionNumber(trx);
+      final store = StoreSettings.instance;
 
       printerService.printer.printNewLine();
-      printerService.printer.printCustom("TOKO RIZKI", 3, 1);
+      printerService.printer.printCustom(store.storeName, 3, 1);
+      if (store.storeAddress.isNotEmpty) {
+        printerService.printer.printCustom(store.storeAddress, 1, 1);
+      }
+      if (store.storePhone.isNotEmpty) {
+        printerService.printer.printCustom("Telp: ${store.storePhone}", 1, 1);
+      }
       printerService.printer.printCustom("Transaksi #$dailyNumber", 1, 1);
       printerService.printer.printCustom(
         DateFormat(
@@ -216,7 +224,7 @@ class _IncomeScreenState extends State<IncomeScreen> {
 
       printerService.printer.printNewLine();
       printerService.printer.printCustom(
-        "Terima kasih telah berbelanja!",
+        store.receiptFooter,
         1,
         1,
       );

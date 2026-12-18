@@ -9,9 +9,11 @@ import 'package:warung_kita/Screens/History/historyscreen.dart';
 import 'package:warung_kita/Screens/Income/incomescreen.dart';
 import 'package:warung_kita/Screens/Login/loginscreen.dart';
 import 'package:warung_kita/Screens/Settings/settingsscreen.dart';
+import 'package:warung_kita/Screens/Settings/store_profile_screen.dart';
 import 'package:warung_kita/Screens/stock/stockscreen.dart';
 import 'package:warung_kita/db/database_helper.dart';
 import 'package:warung_kita/services/printer_service.dart';
+import 'package:warung_kita/services/store_settings.dart';
 import 'package:warung_kita/utils/toast_helper.dart';
 
 class HomeScreen extends StatefulWidget {
@@ -226,6 +228,17 @@ class _HomeScreenState extends State<HomeScreen> {
     }
   }
 
+  /// Navigasi ke halaman lain lalu auto-refresh ringkasan saat kembali
+  Future<void> _navigateAndRefresh(Widget page) async {
+    await Navigator.push(
+      context,
+      MaterialPageRoute(builder: (context) => page),
+    );
+    if (mounted) {
+      await _loadDashboardData();
+    }
+  }
+
   /// Load data dashboard
   Future<void> _loadDashboardData() async {
     final db = await dbHelper.database;
@@ -345,26 +358,33 @@ class _HomeScreenState extends State<HomeScreen> {
                           ),
                           const SizedBox(width: 12),
                           Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  'TOKO RIZKI',
-                                  style: GoogleFonts.plusJakartaSans(
-                                    fontSize: 19,
-                                    fontWeight: FontWeight.w800,
-                                    color: const Color(0xFF09090B),
-                                    letterSpacing: -0.3,
-                                  ),
-                                ),
-                                Text(
-                                  'Warung Kita POS',
-                                  style: GoogleFonts.plusJakartaSans(
-                                    fontSize: 12.5,
-                                    color: const Color(0xFF4B5563),
-                                  ),
-                                ),
-                              ],
+                            child: AnimatedBuilder(
+                              animation: StoreSettings.instance,
+                              builder: (context, _) {
+                                return Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      StoreSettings.instance.storeName,
+                                      style: GoogleFonts.plusJakartaSans(
+                                        fontSize: 19,
+                                        fontWeight: FontWeight.w800,
+                                        color: const Color(0xFF09090B),
+                                        letterSpacing: -0.3,
+                                      ),
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                    Text(
+                                      'Warung Kita POS',
+                                      style: GoogleFonts.plusJakartaSans(
+                                        fontSize: 12.5,
+                                        color: const Color(0xFF4B5563),
+                                      ),
+                                    ),
+                                  ],
+                                );
+                              },
                             ),
                           ),
                           _buildHeaderIcon(
@@ -386,14 +406,8 @@ class _HomeScreenState extends State<HomeScreen> {
                           const SizedBox(width: 8),
                           _buildHeaderIcon(
                             icon: FIcons.settings,
-                            onTap: () {
-                              Navigator.push(
-                                context,
-                                MaterialPageRoute(
-                                  builder: (context) => const SettingsScreen(),
-                                ),
-                              );
-                            },
+                            onTap: () =>
+                                _navigateAndRefresh(const SettingsScreen()),
                           ),
                           const SizedBox(width: 8),
                           _buildHeaderIcon(
@@ -662,12 +676,8 @@ class _HomeScreenState extends State<HomeScreen> {
                             subtitle: 'Kelola barang & stok',
                             accentColor: const Color(0xFF09090B),
                             bgColor: const Color(0xFFF3F4F6),
-                            onTap: () => Navigator.push(
-                              context,
-                              MaterialPageRoute(
-                                builder: (context) => const StockScreen(),
-                              ),
-                            ),
+                            onTap: () =>
+                                _navigateAndRefresh(const StockScreen()),
                           ),
                           _buildMenuTile(
                             icon: FIcons.shoppingCart,
@@ -675,12 +685,8 @@ class _HomeScreenState extends State<HomeScreen> {
                             subtitle: 'Catat penjualan cepat',
                             accentColor: const Color(0xFFB7841E),
                             bgColor: const Color(0xFFFAF6EB),
-                            onTap: () => Navigator.push(
-                              context,
-                              MaterialPageRoute(
-                                builder: (context) => const CashierScreen(),
-                              ),
-                            ),
+                            onTap: () =>
+                                _navigateAndRefresh(const CashierScreen()),
                           ),
                           _buildMenuTile(
                             icon: FIcons.history,
@@ -688,12 +694,8 @@ class _HomeScreenState extends State<HomeScreen> {
                             subtitle: 'Struk & transaksi',
                             accentColor: const Color(0xFF09090B),
                             bgColor: const Color(0xFFF3F4F6),
-                            onTap: () => Navigator.push(
-                              context,
-                              MaterialPageRoute(
-                                builder: (context) => const HistoryScreen(),
-                              ),
-                            ),
+                            onTap: () =>
+                                _navigateAndRefresh(const HistoryScreen()),
                           ),
                           _buildMenuTile(
                             icon: FIcons.trendingUp,
@@ -701,14 +703,76 @@ class _HomeScreenState extends State<HomeScreen> {
                             subtitle: 'Laporan pendapatan',
                             accentColor: const Color(0xFFB7841E),
                             bgColor: const Color(0xFFFAF6EB),
-                            onTap: () => Navigator.push(
-                              context,
-                              MaterialPageRoute(
-                                builder: (context) => const IncomeScreen(),
-                              ),
-                            ),
+                            onTap: () =>
+                                _navigateAndRefresh(const IncomeScreen()),
                           ),
                         ],
+                      ),
+
+                      const SizedBox(height: 12),
+
+                      // Menu Profil & Struk
+                      Material(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(18),
+                        child: InkWell(
+                          borderRadius: BorderRadius.circular(18),
+                          onTap: () => Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (context) => const StoreProfileScreen(),
+                            ),
+                          ),
+                          child: Padding(
+                            padding: const EdgeInsets.all(16),
+                            child: Row(
+                              children: [
+                                Container(
+                                  padding: const EdgeInsets.all(11),
+                                  decoration: BoxDecoration(
+                                    color: const Color(0xFFF3F4F6),
+                                    borderRadius: BorderRadius.circular(13),
+                                  ),
+                                  child: const Icon(
+                                    FIcons.store,
+                                    size: 22,
+                                    color: Color(0xFF09090B),
+                                  ),
+                                ),
+                                const SizedBox(width: 14),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        'Profil & Struk',
+                                        style: GoogleFonts.plusJakartaSans(
+                                          fontSize: 15.5,
+                                          fontWeight: FontWeight.w700,
+                                          color: const Color(0xFF09090B),
+                                        ),
+                                      ),
+                                      const SizedBox(height: 2),
+                                      Text(
+                                        'Ubah nama toko & preview tampilan struk',
+                                        style: GoogleFonts.plusJakartaSans(
+                                          fontSize: 12,
+                                          color: const Color(0xFF4B5563),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                const Icon(
+                                  FIcons.chevronRight,
+                                  size: 18,
+                                  color: Color(0xFF9CA3AF),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
                       ),
                     ],
                   ),

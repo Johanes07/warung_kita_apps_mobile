@@ -4,9 +4,12 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:warung_kita/Screens/Login/loginscreen.dart';
 import 'package:warung_kita/Screens/Register/registerscreen.dart';
 import 'package:warung_kita/Screens/Splash/splashscreen.dart';
+import 'package:warung_kita/services/store_settings.dart';
 import 'package:warung_kita/theme/forui_theme.dart';
 
-void main() {
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  await StoreSettings.instance.load();
   runApp(const MyApp());
 }
 

@@ -6,6 +6,7 @@ import 'package:intl/intl.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:warung_kita/db/database_helper.dart';
 import 'package:warung_kita/services/printer_service.dart';
+import 'package:warung_kita/services/store_settings.dart';
 import 'package:warung_kita/utils/toast_helper.dart';
 
 class CheckoutScreen extends StatefulWidget {
@@ -755,13 +756,34 @@ class _ReceiptPreviewDialogState extends State<_ReceiptPreviewDialog> {
                       child: Column(
                         children: [
                           Text(
-                            'TOKO RIZKI',
+                            StoreSettings.instance.storeName,
                             style: GoogleFonts.plusJakartaSans(
                               fontSize: 17,
                               fontWeight: FontWeight.w800,
                               color: const Color(0xFF09090B),
                             ),
                           ),
+                          if (StoreSettings.instance.storeAddress.isNotEmpty) ...[
+                            const SizedBox(height: 2),
+                            Text(
+                              StoreSettings.instance.storeAddress,
+                              textAlign: TextAlign.center,
+                              style: GoogleFonts.plusJakartaSans(
+                                fontSize: 12,
+                                color: const Color(0xFF4B5563),
+                              ),
+                            ),
+                          ],
+                          if (StoreSettings.instance.storePhone.isNotEmpty) ...[
+                            const SizedBox(height: 2),
+                            Text(
+                              'Telp: ${StoreSettings.instance.storePhone}',
+                              style: GoogleFonts.plusJakartaSans(
+                                fontSize: 12,
+                                color: const Color(0xFF4B5563),
+                              ),
+                            ),
+                          ],
                           const SizedBox(height: 2),
                           Text(
                             DateFormat(
@@ -955,7 +977,8 @@ class _ReceiptPreviewDialogState extends State<_ReceiptPreviewDialog> {
 
                     Center(
                       child: Text(
-                        'Terima kasih telah berbelanja!',
+                        StoreSettings.instance.receiptFooter,
+                        textAlign: TextAlign.center,
                         style: GoogleFonts.plusJakartaSans(
                           fontSize: 12.5,
                           fontStyle: FontStyle.italic,

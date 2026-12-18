@@ -6,6 +6,7 @@ import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'package:printing/printing.dart';
 import 'package:warung_kita/db/database_helper.dart';
+import 'package:warung_kita/services/store_settings.dart';
 import 'package:warung_kita/utils/toast_helper.dart';
 
 class HistoryScreen extends StatefulWidget {
@@ -227,7 +228,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
             child: pw.Column(
               children: [
                 pw.Text(
-                  "TOKO RIZKI",
+                  StoreSettings.instance.storeName,
                   style: pw.TextStyle(
                     fontSize: 20,
                     fontWeight: pw.FontWeight.bold,
@@ -378,7 +379,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
           pw.SizedBox(height: 16),
           pw.Center(
             child: pw.Text(
-              "Terima kasih - TOKO RIZKI",
+              "Terima kasih - ${StoreSettings.instance.storeName}",
               style: pw.TextStyle(fontSize: 9, color: PdfColors.grey600),
             ),
           ),

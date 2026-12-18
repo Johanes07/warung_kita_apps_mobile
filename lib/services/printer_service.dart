@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:blue_thermal_printer/blue_thermal_printer.dart';
+import 'package:warung_kita/services/store_settings.dart';
 
 class PrinterService extends ChangeNotifier {
   static final PrinterService _instance = PrinterService._internal();
@@ -104,10 +105,17 @@ class PrinterService extends ChangeNotifier {
     }
 
     try {
+      final store = StoreSettings.instance;
+
       // Header
       printer.printNewLine();
-      printer.printCustom("TOKO RIZKI", 3, 1);
-      printer.printCustom("Telp: 0813-8155-8027", 1, 1);
+      printer.printCustom(store.storeName, 3, 1);
+      if (store.storeAddress.isNotEmpty) {
+        printer.printCustom(store.storeAddress, 1, 1);
+      }
+      if (store.storePhone.isNotEmpty) {
+        printer.printCustom("Telp: ${store.storePhone}", 1, 1);
+      }
       printer.printCustom("================================", 1, 1);
 
       // Transaction Info
@@ -159,7 +167,7 @@ class PrinterService extends ChangeNotifier {
 
       printer.printCustom("================================", 1, 1);
       printer.printCustom("Terima Kasih", 2, 1);
-      printer.printCustom("Selamat Berbelanja Kembali", 1, 1);
+      printer.printCustom(store.receiptFooter, 1, 1);
       printer.printNewLine();
       printer.printCustom("Barang yang dibeli,", 1, 1);
       printer.printCustom("tidak dapat dikembalikan", 1, 1);
