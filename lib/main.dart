@@ -20,7 +20,7 @@ class MyApp extends StatelessWidget {
       debugShowCheckedModeBanner: false,
       builder: (context, child) => FTheme(
         data: buildWarungKitaTheme(),
-        child: child!,
+        child: FToaster(child: child!),
       ),
       theme: ThemeData(
         colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFFD9A638)),

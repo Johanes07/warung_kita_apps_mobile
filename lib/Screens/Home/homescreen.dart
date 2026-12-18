@@ -1,16 +1,18 @@
+import 'package:blue_thermal_printer/blue_thermal_printer.dart';
 import 'package:flutter/material.dart';
+import 'package:forui/forui.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:warung_kita/Screens/Cashier/cashierscreen.dart';
 import 'package:warung_kita/Screens/History/historyscreen.dart';
 import 'package:warung_kita/Screens/Income/incomescreen.dart';
-import 'package:warung_kita/Screens/stock/stockscreen.dart';
-import 'package:warung_kita/Screens/Settings/settingsscreen.dart';
-import 'package:warung_kita/db/database_helper.dart';
 import 'package:warung_kita/Screens/Login/loginscreen.dart';
+import 'package:warung_kita/Screens/Settings/settingsscreen.dart';
+import 'package:warung_kita/Screens/stock/stockscreen.dart';
+import 'package:warung_kita/db/database_helper.dart';
 import 'package:warung_kita/services/printer_service.dart';
-import 'package:blue_thermal_printer/blue_thermal_printer.dart';
+import 'package:warung_kita/utils/toast_helper.dart';
 
 class HomeScreen extends StatefulWidget {
   final int userId;
@@ -45,7 +47,9 @@ class _HomeScreenState extends State<HomeScreen> {
     // Tampilkan dialog untuk koneksi printer
     if (printerService.devices.isNotEmpty) {
       Future.delayed(const Duration(milliseconds: 500), () {
-        _showPrinterConnectionDialog();
+        if (mounted) {
+          _showPrinterConnectionDialog();
+        }
       });
     }
   }
@@ -55,18 +59,34 @@ class _HomeScreenState extends State<HomeScreen> {
     showDialog(
       context: context,
       barrierDismissible: false,
-      builder: (context) {
+      builder: (dialogContext) {
         return AlertDialog(
+          backgroundColor: Colors.white,
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(12),
+            borderRadius: BorderRadius.circular(20),
           ),
           title: Row(
             children: [
-              const Icon(Icons.print, color: Colors.blueAccent),
-              const SizedBox(width: 8),
+              Container(
+                padding: const EdgeInsets.all(8),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFFAF6EB),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: const Icon(
+                  FIcons.printer,
+                  size: 20,
+                  color: Color(0xFFB7841E),
+                ),
+              ),
+              const SizedBox(width: 12),
               Text(
-                "Koneksi Printer",
-                style: GoogleFonts.poppins(fontWeight: FontWeight.bold),
+                'Koneksi Printer',
+                style: GoogleFonts.plusJakartaSans(
+                  fontSize: 18,
+                  fontWeight: FontWeight.w700,
+                  color: const Color(0xFF09090B),
+                ),
               ),
             ],
           ),
@@ -75,33 +95,83 @@ class _HomeScreenState extends State<HomeScreen> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                "Pilih printer untuk digunakan di aplikasi ini:",
-                style: GoogleFonts.poppins(fontSize: 14),
+                'Pilih printer Bluetooth untuk digunakan di aplikasi:',
+                style: GoogleFonts.plusJakartaSans(
+                  fontSize: 14,
+                  color: const Color(0xFF4B5563),
+                ),
               ),
               const SizedBox(height: 16),
-              ...printerService.devices.map((device) {
-                return ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  leading: const Icon(
-                    Icons.bluetooth,
-                    color: Colors.blueAccent,
+              if (printerService.devices.isEmpty)
+                Container(
+                  padding: const EdgeInsets.all(14),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFF3F4F6),
+                    borderRadius: BorderRadius.circular(12),
                   ),
-                  title: Text(
-                    device.name ?? "Unknown",
-                    style: GoogleFonts.poppins(fontWeight: FontWeight.w600),
+                  child: Text(
+                    'Belum ada perangkat printer yang dipasangkan.',
+                    style: GoogleFonts.plusJakartaSans(
+                      fontSize: 13,
+                      color: const Color(0xFF4B5563),
+                    ),
                   ),
-                  onTap: () async {
-                    Navigator.pop(context);
-                    await _connectToPrinter(device);
-                  },
-                );
-              }).toList(),
+                )
+              else
+                ...printerService.devices.map((device) {
+                  return Padding(
+                    padding: const EdgeInsets.only(bottom: 8),
+                    child: Material(
+                      color: const Color(0xFFF8F8FA),
+                      borderRadius: BorderRadius.circular(12),
+                      child: InkWell(
+                        borderRadius: BorderRadius.circular(12),
+                        onTap: () async {
+                          Navigator.pop(dialogContext);
+                          await _connectToPrinter(device);
+                        },
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 14,
+                            vertical: 12,
+                          ),
+                          child: Row(
+                            children: [
+                              const Icon(
+                                FIcons.bluetooth,
+                                size: 18,
+                                color: Color(0xFF09090B),
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Text(
+                                  device.name ?? 'Unknown',
+                                  style: GoogleFonts.plusJakartaSans(
+                                    fontSize: 14,
+                                    fontWeight: FontWeight.w600,
+                                    color: const Color(0xFF09090B),
+                                  ),
+                                ),
+                              ),
+                              const Icon(
+                                FIcons.chevronRight,
+                                size: 16,
+                                color: Color(0xFF9CA3AF),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  );
+                }),
             ],
           ),
           actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context),
-              child: const Text("Lewati"),
+            FButton(
+              style: FButtonStyle.ghost(),
+              onPress: () => Navigator.pop(dialogContext),
+              child: const Text('Lewati'),
             ),
           ],
         );
@@ -114,7 +184,7 @@ class _HomeScreenState extends State<HomeScreen> {
     showDialog(
       context: context,
       barrierDismissible: false,
-      builder: (context) => const Center(child: CircularProgressIndicator()),
+      builder: (_) => const Center(child: CircularProgressIndicator()),
     );
 
     final success = await printerService.connectPrinter(device);
@@ -123,19 +193,19 @@ class _HomeScreenState extends State<HomeScreen> {
       Navigator.pop(context);
 
       if (success) {
-        setState(() {}); // ✅ Force update UI
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text("✓ Terhubung ke printer: ${device.name}"),
-            backgroundColor: Colors.green,
-          ),
+        setState(() {});
+        showWarungToast(
+          context,
+          title: 'Printer terhubung',
+          description: device.name ?? 'Perangkat siap digunakan',
+          type: WarungToastType.success,
         );
       } else {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text("✗ Gagal terhubung ke printer: ${device.name}"),
-            backgroundColor: Colors.red,
-          ),
+        showWarungToast(
+          context,
+          title: 'Gagal terhubung',
+          description: 'Tidak dapat terhubung ke ${device.name ?? 'printer'}',
+          type: WarungToastType.error,
         );
       }
     }
@@ -186,32 +256,56 @@ class _HomeScreenState extends State<HomeScreen> {
   void _logout() {
     showDialog(
       context: context,
-      builder: (context) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-        title: const Text("Konfirmasi Logout"),
-        content: const Text("Apakah Anda yakin ingin logout?"),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text("Batal"),
+      builder: (dialogContext) => AlertDialog(
+        backgroundColor: Colors.white,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        title: Text(
+          'Konfirmasi Logout',
+          style: GoogleFonts.plusJakartaSans(
+            fontSize: 18,
+            fontWeight: FontWeight.w700,
+            color: const Color(0xFF09090B),
           ),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(
-              backgroundColor: Colors.red,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(8),
+        ),
+        content: Text(
+          'Apakah Anda yakin ingin keluar dari akun ini?',
+          style: GoogleFonts.plusJakartaSans(
+            fontSize: 14,
+            color: const Color(0xFF4B5563),
+          ),
+        ),
+        actions: [
+          Row(
+            children: [
+              Expanded(
+                child: FButton(
+                  style: FButtonStyle.outline(),
+                  onPress: () => Navigator.pop(dialogContext),
+                  child: const Text('Batal'),
+                ),
               ),
-            ),
-            onPressed: () async {
-              // Disconnect printer saat logout
-              await printerService.disconnectPrinter();
-              Navigator.pop(context);
-              Navigator.pushReplacement(
-                context,
-                MaterialPageRoute(builder: (context) => const LoginScreen()),
-              );
-            },
-            child: const Text("Logout", style: TextStyle(color: Colors.white)),
+              const SizedBox(width: 10),
+              Expanded(
+                child: FButton(
+                  style: FButtonStyle.destructive(),
+                  onPress: () async {
+                    await printerService.disconnectPrinter();
+                    if (dialogContext.mounted) {
+                      Navigator.pop(dialogContext);
+                    }
+                    if (mounted) {
+                      Navigator.pushReplacement(
+                        context,
+                        MaterialPageRoute(
+                          builder: (context) => const LoginScreen(),
+                        ),
+                      );
+                    }
+                  },
+                  child: const Text('Logout'),
+                ),
+              ),
+            ],
           ),
         ],
       ),
@@ -227,253 +321,459 @@ class _HomeScreenState extends State<HomeScreen> {
     );
 
     return Scaffold(
-      backgroundColor: Colors.grey[100],
-      appBar: PreferredSize(
-        preferredSize: const Size.fromHeight(70),
-        child: AppBar(
-          automaticallyImplyLeading: false,
-          flexibleSpace: Container(
-            decoration: const BoxDecoration(
-              image: DecorationImage(
-                image: AssetImage("assets/images/bgwarung2.jpg"),
-                fit: BoxFit.cover,
-              ),
-            ),
-          ),
-          backgroundColor: const Color.fromARGB(0, 0, 0, 0),
-          elevation: 0,
-          title: Text(
-            'TOKO RIZKI',
-            style: GoogleFonts.poppins(
-              fontWeight: FontWeight.bold,
-              fontSize: 22,
-              color: const Color.fromARGB(255, 0, 0, 0),
-            ),
-          ),
-          actions: [
-            // Status printer
-            IconButton(
-              icon: Icon(
-                Icons.print,
-                color: printerService.connected ? Colors.green : Colors.white,
-              ),
-              tooltip: printerService.connected
-                  ? "Printer: ${printerService.selectedDevice?.name}"
-                  : "Tidak Terhubung",
-              onPressed: () {
-                if (printerService.connected) {
-                  _showPrinterStatusDialog();
-                } else {
-                  _showPrinterConnectionDialog();
-                }
-              },
-            ),
-            IconButton(
-              icon: const Icon(Icons.settings, color: Colors.white),
-              tooltip: "Pengaturan",
-              onPressed: () {
-                Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (context) => const SettingsScreen(),
+      backgroundColor: const Color(0xFFF6F7F9),
+      body: SafeArea(
+        child: isLoading
+            ? const Center(child: CircularProgressIndicator())
+            : RefreshIndicator(
+                onRefresh: _loadDashboardData,
+                color: const Color(0xFFD9A638),
+                child: SingleChildScrollView(
+                  physics: const AlwaysScrollableScrollPhysics(),
+                  padding: const EdgeInsets.fromLTRB(20, 14, 20, 28),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      // Top Header
+                      Row(
+                        children: [
+                          Image.asset(
+                            'assets/logoapps/LOGOAPPS.png',
+                            width: 42,
+                            height: 42,
+                            fit: BoxFit.contain,
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  'TOKO RIZKI',
+                                  style: GoogleFonts.plusJakartaSans(
+                                    fontSize: 19,
+                                    fontWeight: FontWeight.w800,
+                                    color: const Color(0xFF09090B),
+                                    letterSpacing: -0.3,
+                                  ),
+                                ),
+                                Text(
+                                  'Warung Kita POS',
+                                  style: GoogleFonts.plusJakartaSans(
+                                    fontSize: 12.5,
+                                    color: const Color(0xFF4B5563),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          _buildHeaderIcon(
+                            icon: FIcons.printer,
+                            iconColor: printerService.connected
+                                ? const Color(0xFF16A34A)
+                                : const Color(0xFF09090B),
+                            bgColor: printerService.connected
+                                ? const Color(0xFFDCFCE7)
+                                : Colors.white,
+                            onTap: () {
+                              if (printerService.connected) {
+                                _showPrinterStatusDialog();
+                              } else {
+                                _showPrinterConnectionDialog();
+                              }
+                            },
+                          ),
+                          const SizedBox(width: 8),
+                          _buildHeaderIcon(
+                            icon: FIcons.settings,
+                            onTap: () {
+                              Navigator.push(
+                                context,
+                                MaterialPageRoute(
+                                  builder: (context) => const SettingsScreen(),
+                                ),
+                              );
+                            },
+                          ),
+                          const SizedBox(width: 8),
+                          _buildHeaderIcon(
+                            icon: FIcons.logOut,
+                            iconColor: const Color(0xFFDC2626),
+                            onTap: _logout,
+                          ),
+                        ],
+                      ),
+
+                      const SizedBox(height: 18),
+
+                      // Status Printer Banner (Tappable)
+                      Material(
+                        color: printerService.connected
+                            ? const Color(0xFFECFDF5)
+                            : const Color(0xFFFFFBEB),
+                        borderRadius: BorderRadius.circular(14),
+                        child: InkWell(
+                          borderRadius: BorderRadius.circular(14),
+                          onTap: () {
+                            if (printerService.connected) {
+                              _showPrinterStatusDialog();
+                            } else {
+                              _showPrinterConnectionDialog();
+                            }
+                          },
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 14,
+                              vertical: 12,
+                            ),
+                            child: Row(
+                              children: [
+                                Icon(
+                                  printerService.connected
+                                      ? FIcons.circleCheck
+                                      : FIcons.triangleAlert,
+                                  size: 18,
+                                  color: printerService.connected
+                                      ? const Color(0xFF16A34A)
+                                      : const Color(0xFFD97706),
+                                ),
+                                const SizedBox(width: 10),
+                                Expanded(
+                                  child: Text(
+                                    printerService.connected
+                                        ? 'Printer terhubung: ${printerService.selectedDevice?.name}'
+                                        : 'Printer belum terhubung. Tap untuk koneksi.',
+                                    style: GoogleFonts.plusJakartaSans(
+                                      fontSize: 13,
+                                      fontWeight: FontWeight.w600,
+                                      color: printerService.connected
+                                          ? const Color(0xFF166534)
+                                          : const Color(0xFF92400E),
+                                    ),
+                                  ),
+                                ),
+                                Icon(
+                                  FIcons.chevronRight,
+                                  size: 16,
+                                  color: printerService.connected
+                                      ? const Color(0xFF16A34A)
+                                      : const Color(0xFFD97706),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+
+                      const SizedBox(height: 24),
+
+                      // Ringkasan Hari Ini
+                      Text(
+                        'Ringkasan Hari Ini',
+                        style: GoogleFonts.plusJakartaSans(
+                          fontSize: 18,
+                          fontWeight: FontWeight.w700,
+                          color: const Color(0xFF09090B),
+                          letterSpacing: -0.2,
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+
+                      // Hero Card Pemasukan Hari Ini
+                      Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.all(20),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFF09090B),
+                          borderRadius: BorderRadius.circular(18),
+                          boxShadow: [
+                            BoxShadow(
+                              color: Colors.black.withValues(alpha: 0.08),
+                              blurRadius: 16,
+                              offset: const Offset(0, 6),
+                            ),
+                          ],
+                        ),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    'Pemasukan Hari Ini',
+                                    style: GoogleFonts.plusJakartaSans(
+                                      fontSize: 13,
+                                      fontWeight: FontWeight.w500,
+                                      color: const Color(0xFFA1A1AA),
+                                    ),
+                                  ),
+                                  const SizedBox(height: 6),
+                                  Text(
+                                    formatCurrency.format(todayIncome),
+                                    style: GoogleFonts.plusJakartaSans(
+                                      fontSize: 26,
+                                      fontWeight: FontWeight.w800,
+                                      color: const Color(0xFFF2D06B),
+                                      letterSpacing: -0.5,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            Container(
+                              padding: const EdgeInsets.all(12),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFF27272A),
+                                borderRadius: BorderRadius.circular(14),
+                              ),
+                              child: const Icon(
+                                FIcons.wallet,
+                                size: 24,
+                                color: Color(0xFFF2D06B),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+
+                      const SizedBox(height: 12),
+
+                      // Produk & Transaksi
+                      Row(
+                        children: [
+                          Expanded(
+                            child: _buildStatCard(
+                              title: 'Total Produk',
+                              value: totalProducts.toString(),
+                              icon: FIcons.package,
+                              accentColor: const Color(0xFF09090B),
+                              bgColor: const Color(0xFFF3F4F6),
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: _buildStatCard(
+                              title: 'Transaksi Hari Ini',
+                              value: totalTransactions.toString(),
+                              icon: FIcons.receipt,
+                              accentColor: const Color(0xFFB7841E),
+                              bgColor: const Color(0xFFFAF6EB),
+                            ),
+                          ),
+                        ],
+                      ),
+
+                      const SizedBox(height: 26),
+
+                      // Menu Utama
+                      Text(
+                        'Menu Utama',
+                        style: GoogleFonts.plusJakartaSans(
+                          fontSize: 18,
+                          fontWeight: FontWeight.w700,
+                          color: const Color(0xFF09090B),
+                          letterSpacing: -0.2,
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+
+                      GridView.count(
+                        shrinkWrap: true,
+                        physics: const NeverScrollableScrollPhysics(),
+                        crossAxisCount: 2,
+                        crossAxisSpacing: 12,
+                        mainAxisSpacing: 12,
+                        childAspectRatio: 1.15,
+                        children: [
+                          _buildMenuTile(
+                            icon: FIcons.boxes,
+                            label: 'Stok Produk',
+                            subtitle: 'Kelola barang & stok',
+                            accentColor: const Color(0xFF09090B),
+                            bgColor: const Color(0xFFF3F4F6),
+                            onTap: () => Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                builder: (context) => const StockScreen(),
+                              ),
+                            ),
+                          ),
+                          _buildMenuTile(
+                            icon: FIcons.shoppingCart,
+                            label: 'Kasir',
+                            subtitle: 'Catat penjualan cepat',
+                            accentColor: const Color(0xFFB7841E),
+                            bgColor: const Color(0xFFFAF6EB),
+                            onTap: () => Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                builder: (context) => const CashierScreen(),
+                              ),
+                            ),
+                          ),
+                          _buildMenuTile(
+                            icon: FIcons.history,
+                            label: 'Riwayat',
+                            subtitle: 'Struk & transaksi',
+                            accentColor: const Color(0xFF09090B),
+                            bgColor: const Color(0xFFF3F4F6),
+                            onTap: () => Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                builder: (context) => const HistoryScreen(),
+                              ),
+                            ),
+                          ),
+                          _buildMenuTile(
+                            icon: FIcons.trendingUp,
+                            label: 'Pemasukan',
+                            subtitle: 'Laporan pendapatan',
+                            accentColor: const Color(0xFFB7841E),
+                            bgColor: const Color(0xFFFAF6EB),
+                            onTap: () => Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                builder: (context) => const IncomeScreen(),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
                   ),
-                );
-              },
-            ),
-            IconButton(
-              icon: const Icon(Icons.logout, color: Colors.white),
-              tooltip: "Logout",
-              onPressed: _logout,
-            ),
-          ],
-        ),
-      ),
-      body: isLoading
-          ? const Center(child: CircularProgressIndicator())
-          : RefreshIndicator(
-              onRefresh: _loadDashboardData,
-              child: SingleChildScrollView(
-                physics: const AlwaysScrollableScrollPhysics(),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    /// Status Printer Banner
-                    if (printerService.connected)
-                      Container(
-                        color: Colors.green.shade100,
-                        padding: const EdgeInsets.all(12),
-                        child: Row(
-                          children: [
-                            const Icon(
-                              Icons.check_circle,
-                              color: Colors.green,
-                              size: 20,
-                            ),
-                            const SizedBox(width: 8),
-                            Expanded(
-                              child: Text(
-                                "Printer Terhubung: ${printerService.selectedDevice?.name}",
-                                style: GoogleFonts.poppins(
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w600,
-                                  color: Colors.green.shade900,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      )
-                    else
-                      Container(
-                        color: Colors.orange.shade100,
-                        padding: const EdgeInsets.all(12),
-                        child: Row(
-                          children: [
-                            const Icon(
-                              Icons.warning,
-                              color: Colors.orange,
-                              size: 20,
-                            ),
-                            const SizedBox(width: 8),
-                            Expanded(
-                              child: Text(
-                                "Printer belum terhubung. Tap untuk koneksi.",
-                                style: GoogleFonts.poppins(
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w600,
-                                  color: Colors.orange.shade900,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-
-                    /// Ringkasan
-                    Padding(
-                      padding: const EdgeInsets.all(16),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            "Ringkasan Hari Ini",
-                            style: GoogleFonts.poppins(
-                              fontSize: 18,
-                              fontWeight: FontWeight.w600,
-                              color: Colors.black87,
-                            ),
-                          ),
-                          const SizedBox(height: 12),
-                          Row(
-                            children: [
-                              Expanded(
-                                child: _buildSummaryCard(
-                                  title: "Produk",
-                                  value: totalProducts.toString(),
-                                  icon: Icons.inventory_2_rounded,
-                                  color: Colors.blueAccent,
-                                ),
-                              ),
-                              const SizedBox(width: 12),
-                              Expanded(
-                                child: _buildSummaryCard(
-                                  title: "Transaksi",
-                                  value: totalTransactions.toString(),
-                                  icon: Icons.receipt_long_rounded,
-                                  color: Colors.deepPurple,
-                                ),
-                              ),
-                              const SizedBox(width: 12),
-                              Expanded(
-                                child: _buildSummaryCard(
-                                  title: "Pemasukan",
-                                  value: formatCurrency.format(todayIncome),
-                                  icon: Icons.attach_money_rounded,
-                                  color: Colors.green,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ],
-                      ),
-                    ),
-
-                    /// Menu Utama
-                    Padding(
-                      padding: const EdgeInsets.all(16),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            "Menu Utama",
-                            style: GoogleFonts.poppins(
-                              fontSize: 18,
-                              fontWeight: FontWeight.w600,
-                              color: Colors.black87,
-                            ),
-                          ),
-                          const SizedBox(height: 12),
-                          GridView.count(
-                            shrinkWrap: true,
-                            physics: const NeverScrollableScrollPhysics(),
-                            crossAxisCount: 2,
-                            crossAxisSpacing: 12,
-                            mainAxisSpacing: 12,
-                            childAspectRatio: 1.2,
-                            children: [
-                              _buildMenuButton(
-                                Icons.list_alt_rounded,
-                                "Stok Produk",
-                                Colors.blue,
-                                () => Navigator.push(
-                                  context,
-                                  MaterialPageRoute(
-                                    builder: (context) => const StockScreen(),
-                                  ),
-                                ),
-                              ),
-                              _buildMenuButton(
-                                Icons.point_of_sale_rounded,
-                                "Kasir",
-                                Colors.green,
-                                () => Navigator.push(
-                                  context,
-                                  MaterialPageRoute(
-                                    builder: (context) => const CashierScreen(),
-                                  ),
-                                ),
-                              ),
-                              _buildMenuButton(
-                                Icons.history_rounded,
-                                "Riwayat",
-                                Colors.purple,
-                                () => Navigator.push(
-                                  context,
-                                  MaterialPageRoute(
-                                    builder: (context) => const HistoryScreen(),
-                                  ),
-                                ),
-                              ),
-                              _buildMenuButton(
-                                Icons.bar_chart_rounded,
-                                "Pemasukan",
-                                Colors.redAccent,
-                                () => Navigator.push(
-                                  context,
-                                  MaterialPageRoute(
-                                    builder: (context) => const IncomeScreen(),
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
                 ),
               ),
+      ),
+    );
+  }
+
+  Widget _buildHeaderIcon({
+    required IconData icon,
+    required VoidCallback onTap,
+    Color iconColor = const Color(0xFF09090B),
+    Color bgColor = Colors.white,
+  }) {
+    return Material(
+      color: bgColor,
+      borderRadius: BorderRadius.circular(12),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(12),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.all(10),
+          child: Icon(icon, size: 19, color: iconColor),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildStatCard({
+    required String title,
+    required String value,
+    required IconData icon,
+    required Color accentColor,
+    required Color bgColor,
+  }) {
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.03),
+            blurRadius: 10,
+            offset: const Offset(0, 4),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Container(
+            padding: const EdgeInsets.all(9),
+            decoration: BoxDecoration(
+              color: bgColor,
+              borderRadius: BorderRadius.circular(11),
             ),
+            child: Icon(icon, color: accentColor, size: 20),
+          ),
+          const SizedBox(height: 12),
+          Text(
+            value,
+            style: GoogleFonts.plusJakartaSans(
+              fontSize: 22,
+              fontWeight: FontWeight.w800,
+              color: const Color(0xFF09090B),
+            ),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            title,
+            style: GoogleFonts.plusJakartaSans(
+              fontSize: 12.5,
+              color: const Color(0xFF4B5563),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildMenuTile({
+    required IconData icon,
+    required String label,
+    required String subtitle,
+    required Color accentColor,
+    required Color bgColor,
+    required VoidCallback onTap,
+  }) {
+    return Material(
+      color: Colors.white,
+      borderRadius: BorderRadius.circular(18),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(18),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Container(
+                padding: const EdgeInsets.all(11),
+                decoration: BoxDecoration(
+                  color: bgColor,
+                  borderRadius: BorderRadius.circular(13),
+                ),
+                child: Icon(icon, size: 24, color: accentColor),
+              ),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    label,
+                    style: GoogleFonts.plusJakartaSans(
+                      fontSize: 15.5,
+                      fontWeight: FontWeight.w700,
+                      color: const Color(0xFF09090B),
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    subtitle,
+                    style: GoogleFonts.plusJakartaSans(
+                      fontSize: 12,
+                      color: const Color(0xFF4B5563),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 
@@ -481,14 +781,19 @@ class _HomeScreenState extends State<HomeScreen> {
   void _showPrinterStatusDialog() {
     showDialog(
       context: context,
-      builder: (context) {
+      builder: (dialogContext) {
         return AlertDialog(
+          backgroundColor: Colors.white,
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(12),
+            borderRadius: BorderRadius.circular(20),
           ),
           title: Text(
-            "Status Printer",
-            style: GoogleFonts.poppins(fontWeight: FontWeight.bold),
+            'Status Printer',
+            style: GoogleFonts.plusJakartaSans(
+              fontSize: 18,
+              fontWeight: FontWeight.w700,
+              color: const Color(0xFF09090B),
+            ),
           ),
           content: Column(
             mainAxisSize: MainAxisSize.min,
@@ -496,151 +801,101 @@ class _HomeScreenState extends State<HomeScreen> {
             children: [
               Row(
                 children: [
-                  const Icon(Icons.check_circle, color: Colors.green),
+                  const Icon(
+                    FIcons.circleCheck,
+                    color: Color(0xFF16A34A),
+                    size: 18,
+                  ),
                   const SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
-                      "Terhubung ke:",
-                      style: GoogleFonts.poppins(fontSize: 14),
+                  Text(
+                    'Terhubung ke perangkat:',
+                    style: GoogleFonts.plusJakartaSans(
+                      fontSize: 13.5,
+                      color: const Color(0xFF4B5563),
                     ),
                   ),
                 ],
               ),
-              const SizedBox(height: 8),
-              Text(
-                printerService.selectedDevice?.name ?? "Unknown",
-                style: GoogleFonts.poppins(
-                  fontSize: 16,
-                  fontWeight: FontWeight.bold,
+              const SizedBox(height: 10),
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFF3F4F6),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Text(
+                  printerService.selectedDevice?.name ?? 'Unknown',
+                  style: GoogleFonts.plusJakartaSans(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w700,
+                    color: const Color(0xFF09090B),
+                  ),
                 ),
               ),
             ],
           ),
           actions: [
-            TextButton(
-              onPressed: () async {
-                Navigator.pop(context);
-                final success = await printerService.testPrint();
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(
-                    content: Text(
-                      success ? "Test print berhasil!" : "Test print gagal!",
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                FButton(
+                  style: FButtonStyle.outline(),
+                  onPress: () async {
+                    Navigator.pop(dialogContext);
+                    final success = await printerService.testPrint();
+                    if (mounted) {
+                      showWarungToast(
+                        context,
+                        title: success
+                            ? 'Test print berhasil!'
+                            : 'Test print gagal!',
+                        description: success
+                            ? 'Struk uji coba telah dicetak.'
+                            : 'Periksa koneksi atau kertas printer.',
+                        type: success
+                            ? WarungToastType.success
+                            : WarungToastType.error,
+                      );
+                    }
+                  },
+                  child: const Text('Test Print'),
+                ),
+                const SizedBox(height: 8),
+                Row(
+                  children: [
+                    Expanded(
+                      child: FButton(
+                        style: FButtonStyle.destructive(),
+                        onPress: () async {
+                          Navigator.pop(dialogContext);
+                          await printerService.disconnectPrinter();
+                          if (mounted) {
+                            setState(() {});
+                            showWarungToast(
+                              context,
+                              title: 'Printer terputus',
+                              type: WarungToastType.info,
+                            );
+                          }
+                        },
+                        child: const Text('Putuskan'),
+                      ),
                     ),
-                    backgroundColor: success ? Colors.green : Colors.red,
-                  ),
-                );
-              },
-              child: const Text("Test Print"),
-            ),
-            TextButton(
-              onPressed: () async {
-                Navigator.pop(context);
-                await printerService.disconnectPrinter();
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(content: Text("Printer terputus")),
-                );
-              },
-              child: const Text(
-                "Putuskan",
-                style: TextStyle(color: Colors.red),
-              ),
-            ),
-            ElevatedButton(
-              onPressed: () => Navigator.pop(context),
-              child: const Text("OK"),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: FButton(
+                        onPress: () => Navigator.pop(dialogContext),
+                        child: const Text('OK'),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
             ),
           ],
         );
       },
-    );
-  }
-
-  Widget _buildSummaryCard({
-    required String title,
-    required String value,
-    required IconData icon,
-    required Color color,
-  }) {
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(14),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black12.withOpacity(0.05),
-            blurRadius: 8,
-            offset: const Offset(0, 4),
-          ),
-        ],
-      ),
-      child: Column(
-        children: [
-          CircleAvatar(
-            backgroundColor: color.withOpacity(0.2),
-            radius: 20,
-            child: Icon(icon, color: color, size: 22),
-          ),
-          const SizedBox(height: 8),
-          Text(
-            value,
-            style: GoogleFonts.poppins(
-              fontSize: 15,
-              fontWeight: FontWeight.bold,
-              color: Colors.black87,
-            ),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            title,
-            style: GoogleFonts.poppins(fontSize: 12, color: Colors.black54),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildMenuButton(
-    IconData icon,
-    String label,
-    Color color,
-    VoidCallback onTap,
-  ) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 12),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(14),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black12.withOpacity(0.05),
-              blurRadius: 6,
-              offset: const Offset(0, 3),
-            ),
-          ],
-        ),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            CircleAvatar(
-              backgroundColor: color.withOpacity(0.15),
-              radius: 24,
-              child: Icon(icon, size: 26, color: color),
-            ),
-            const SizedBox(height: 8),
-            Text(
-              label,
-              style: GoogleFonts.poppins(
-                fontSize: 13,
-                fontWeight: FontWeight.w600,
-                color: Colors.black87,
-              ),
-            ),
-          ],
-        ),
-      ),
     );
   }
 }

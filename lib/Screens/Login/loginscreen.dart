@@ -4,6 +4,7 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:warung_kita/Screens/Home/homescreen.dart';
 import 'package:warung_kita/Screens/Register/registerscreen.dart';
 import 'package:warung_kita/db/database_helper.dart';
+import 'package:warung_kita/utils/toast_helper.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -32,7 +33,12 @@ class _LoginScreenState extends State<LoginScreen> {
 
     // Validasi input
     if (username.isEmpty || password.isEmpty) {
-      _showSnackBar('Username dan password harus diisi!', Colors.orange);
+      showWarungToast(
+        context,
+        title: 'Data belum lengkap',
+        description: 'Username dan password harus diisi!',
+        type: WarungToastType.warning,
+      );
       return;
     }
 
@@ -59,7 +65,14 @@ class _LoginScreenState extends State<LoginScreen> {
       if (result.isNotEmpty) {
         final int userId = result.first['id'] as int;
 
-        _showSnackBar('Login berhasil!', Colors.green);
+        if (mounted) {
+          showWarungToast(
+            context,
+            title: 'Login berhasil!',
+            description: 'Selamat datang kembali di Warung Kita.',
+            type: WarungToastType.success,
+          );
+        }
 
         Future.delayed(const Duration(seconds: 1), () {
           if (mounted) {
@@ -72,26 +85,28 @@ class _LoginScreenState extends State<LoginScreen> {
           }
         });
       } else {
-        _showSnackBar('Username atau password salah', Colors.red);
+        if (mounted) {
+          showWarungToast(
+            context,
+            title: 'Login gagal',
+            description: 'Username atau password salah.',
+            type: WarungToastType.error,
+          );
+        }
       }
     } catch (e) {
       setState(() {
         _isLoading = false;
       });
-      _showSnackBar('Terjadi kesalahan: $e', Colors.red);
+      if (mounted) {
+        showWarungToast(
+          context,
+          title: 'Terjadi kesalahan',
+          description: '$e',
+          type: WarungToastType.error,
+        );
+      }
     }
-  }
-
-  /// === Helper untuk SnackBar ===
-  void _showSnackBar(String message, Color color) {
-    ScaffoldMessenger.of(context).hideCurrentSnackBar();
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(message),
-        backgroundColor: color,
-        behavior: SnackBarBehavior.floating,
-      ),
-    );
   }
 
   @override
@@ -125,7 +140,7 @@ class _LoginScreenState extends State<LoginScreen> {
                     style: GoogleFonts.plusJakartaSans(
                       fontSize: 28,
                       fontWeight: FontWeight.w800,
-                      color: const Color(0xFF18181B),
+                      color: const Color(0xFF09090B),
                       letterSpacing: -0.5,
                     ),
                   ),
@@ -136,7 +151,7 @@ class _LoginScreenState extends State<LoginScreen> {
                     style: GoogleFonts.plusJakartaSans(
                       fontSize: 15,
                       height: 1.45,
-                      color: const Color(0xFF6B7280),
+                      color: const Color(0xFF4B5563),
                     ),
                   ),
                   const SizedBox(height: 36),
@@ -152,7 +167,7 @@ class _LoginScreenState extends State<LoginScreen> {
                       child: Icon(
                         FIcons.user,
                         size: 20,
-                        color: Color(0xFF6B7280),
+                        color: Color(0xFF4B5563),
                       ),
                     ),
                   ),
@@ -174,7 +189,7 @@ class _LoginScreenState extends State<LoginScreen> {
                       child: Icon(
                         FIcons.lock,
                         size: 20,
-                        color: Color(0xFF6B7280),
+                        color: Color(0xFF4B5563),
                       ),
                     ),
                   ),
@@ -208,7 +223,7 @@ class _LoginScreenState extends State<LoginScreen> {
                         'Belum punya akun? ',
                         style: GoogleFonts.plusJakartaSans(
                           fontSize: 14.5,
-                          color: const Color(0xFF6B7280),
+                          color: const Color(0xFF4B5563),
                         ),
                       ),
                       GestureDetector(

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:forui/forui.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:warung_kita/db/database_helper.dart';
+import 'package:warung_kita/utils/toast_helper.dart';
 
 class RegisterScreen extends StatefulWidget {
   const RegisterScreen({super.key});
@@ -40,14 +41,24 @@ class _RegisterScreenState extends State<RegisterScreen> {
         password.isEmpty ||
         confirmPassword.isEmpty) {
       if (mounted) {
-        _showSnackBar('Semua field wajib diisi!', Colors.red);
+        showWarungToast(
+          context,
+          title: 'Data belum lengkap',
+          description: 'Semua field wajib diisi!',
+          type: WarungToastType.warning,
+        );
       }
       return;
     }
 
     if (password != confirmPassword) {
       if (mounted) {
-        _showSnackBar('Password dan konfirmasi tidak cocok!', Colors.red);
+        showWarungToast(
+          context,
+          title: 'Password tidak cocok',
+          description: 'Password dan konfirmasi harus sama.',
+          type: WarungToastType.error,
+        );
       }
       return;
     }
@@ -71,7 +82,12 @@ class _RegisterScreenState extends State<RegisterScreen> {
           _isLoading = false;
         });
         if (mounted) {
-          _showSnackBar('Username sudah terdaftar!', Colors.orange);
+          showWarungToast(
+            context,
+            title: 'Username sudah terdaftar',
+            description: 'Gunakan username lain untuk mendaftar.',
+            type: WarungToastType.warning,
+          );
         }
         return;
       }
@@ -88,14 +104,11 @@ class _RegisterScreenState extends State<RegisterScreen> {
       });
 
       if (mounted) {
-        ScaffoldMessenger.of(context).hideCurrentSnackBar();
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Registrasi Berhasil! Silakan login.'),
-            backgroundColor: Colors.green,
-            behavior: SnackBarBehavior.floating,
-            duration: Duration(seconds: 2),
-          ),
+        showWarungToast(
+          context,
+          title: 'Registrasi berhasil!',
+          description: 'Akun dibuat, silakan login untuk melanjutkan.',
+          type: WarungToastType.success,
         );
 
         /// Pindah ke halaman login
@@ -109,20 +122,14 @@ class _RegisterScreenState extends State<RegisterScreen> {
         _isLoading = false;
       });
       if (mounted) {
-        _showSnackBar('Gagal registrasi: $e', Colors.red);
+        showWarungToast(
+          context,
+          title: 'Gagal registrasi',
+          description: '$e',
+          type: WarungToastType.error,
+        );
       }
     }
-  }
-
-  void _showSnackBar(String message, Color color) {
-    ScaffoldMessenger.of(context).hideCurrentSnackBar();
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(message),
-        backgroundColor: color,
-        behavior: SnackBarBehavior.floating,
-      ),
-    );
   }
 
   @override
@@ -155,7 +162,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                     style: GoogleFonts.plusJakartaSans(
                       fontSize: 28,
                       fontWeight: FontWeight.w800,
-                      color: const Color(0xFF18181B),
+                      color: const Color(0xFF09090B),
                       letterSpacing: -0.5,
                     ),
                   ),
@@ -166,7 +173,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                     style: GoogleFonts.plusJakartaSans(
                       fontSize: 15,
                       height: 1.45,
-                      color: const Color(0xFF6B7280),
+                      color: const Color(0xFF4B5563),
                     ),
                   ),
                   const SizedBox(height: 30),
@@ -183,7 +190,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                       child: Icon(
                         FIcons.idCard,
                         size: 20,
-                        color: Color(0xFF6B7280),
+                        color: Color(0xFF4B5563),
                       ),
                     ),
                   ),
@@ -199,7 +206,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                       child: Icon(
                         FIcons.user,
                         size: 20,
-                        color: Color(0xFF6B7280),
+                        color: Color(0xFF4B5563),
                       ),
                     ),
                   ),
@@ -216,7 +223,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                       child: Icon(
                         FIcons.lock,
                         size: 20,
-                        color: Color(0xFF6B7280),
+                        color: Color(0xFF4B5563),
                       ),
                     ),
                   ),
@@ -238,7 +245,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                       child: Icon(
                         FIcons.shieldCheck,
                         size: 20,
-                        color: Color(0xFF6B7280),
+                        color: Color(0xFF4B5563),
                       ),
                     ),
                   ),
@@ -272,7 +279,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                         'Sudah punya akun? ',
                         style: GoogleFonts.plusJakartaSans(
                           fontSize: 14.5,
-                          color: const Color(0xFF6B7280),
+                          color: const Color(0xFF4B5563),
                         ),
                       ),
                       GestureDetector(

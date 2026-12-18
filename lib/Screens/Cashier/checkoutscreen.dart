@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:forui/forui.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:warung_kita/db/database_helper.dart';
 import 'package:warung_kita/services/printer_service.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+import 'package:warung_kita/utils/toast_helper.dart';
 
 class CheckoutScreen extends StatefulWidget {
   final List<Map<String, dynamic>> cart;
@@ -79,11 +81,11 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
 
   Future<void> _processCheckout() async {
     if (paymentMethod == 'cash' && cashReceived < widget.totalAmount) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text("Uang yang diterima kurang dari total belanja"),
-          backgroundColor: Colors.red,
-        ),
+      showWarungToast(
+        context,
+        title: 'Pembayaran kurang',
+        description: 'Uang yang diterima kurang dari total belanja.',
+        type: WarungToastType.error,
       );
       return;
     }
@@ -98,7 +100,6 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
       int dailyNumber;
 
       if (widget.editMode && widget.transactionId != null) {
-        // Update existing transaction
         transactionId = widget.transactionId!;
         await db.update(
           'transactions',
@@ -112,14 +113,12 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
           whereArgs: [widget.transactionId],
         );
 
-        // Delete old transaction items
         await db.delete(
           'transaction_items',
           where: 'transaction_id = ?',
           whereArgs: [widget.transactionId],
         );
 
-        // Insert updated items
         for (var item in widget.cart) {
           await db.insert('transaction_items', {
             'transaction_id': widget.transactionId,
@@ -129,8 +128,6 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
             'price': item['price'],
           });
 
-          // Update stock berdasarkan satuan yang dipilih
-          // Cek apakah ini satuan dasar atau satuan alternatif
           final product = await db.query(
             'products',
             where: 'id = ?',
@@ -141,13 +138,11 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
             final baseUnit = product.first['base_unit'];
 
             if (item['unit'] == baseUnit) {
-              // Satuan dasar - update stok produk
               await db.rawUpdate(
                 'UPDATE products SET stock = stock - ? WHERE id = ?',
                 [item['qty'], item['id']],
               );
             } else {
-              // Satuan alternatif - update stok satuan alternatif
               await db.rawUpdate(
                 '''UPDATE product_units 
                    SET stock = stock - ? 
@@ -160,7 +155,6 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
 
         dailyNumber = widget.dailyNumber ?? transactionId;
       } else {
-        // Create new transaction
         transactionId = await db.insert('transactions', {
           'user_id': userId,
           'total_amount': widget.totalAmount,
@@ -170,7 +164,6 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
           'created_at': DateTime.now().toIso8601String(),
         });
 
-        // Insert transaction items and update stock
         for (var item in widget.cart) {
           await db.insert('transaction_items', {
             'transaction_id': transactionId,
@@ -180,8 +173,6 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
             'price': item['price'],
           });
 
-          // Update stock berdasarkan satuan yang dipilih
-          // Cek apakah ini satuan dasar atau satuan alternatif
           final product = await db.query(
             'products',
             where: 'id = ?',
@@ -192,13 +183,11 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
             final baseUnit = product.first['base_unit'];
 
             if (item['unit'] == baseUnit) {
-              // Satuan dasar - update stok produk
               await db.rawUpdate(
                 'UPDATE products SET stock = stock - ? WHERE id = ?',
                 [item['qty'], item['id']],
               );
             } else {
-              // Satuan alternatif - update stok satuan alternatif
               await db.rawUpdate(
                 '''UPDATE product_units 
                    SET stock = stock - ? 
@@ -209,7 +198,6 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
           }
         }
 
-        // Get daily transaction number
         final today = DateFormat('yyyy-MM-dd').format(DateTime.now());
         final result = await db.rawQuery(
           '''
@@ -224,15 +212,17 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
 
       setState(() => isProcessing = false);
 
-      // Show receipt preview
       if (mounted) {
         await _showReceiptPreview(transactionId, dailyNumber);
       }
     } catch (e) {
       setState(() => isProcessing = false);
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Error: $e'), backgroundColor: Colors.red),
+        showWarungToast(
+          context,
+          title: 'Terjadi kesalahan',
+          description: '$e',
+          type: WarungToastType.error,
         );
       }
     }
@@ -257,7 +247,6 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     );
 
     if (mounted && result == true) {
-      // Pop checkout screen, kembali ke cashier
       Navigator.pop(context, true);
     }
   }
@@ -270,9 +259,8 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     final isSelected = paymentMethod == method;
 
     return Material(
-      color: isSelected ? Colors.blueAccent : Colors.white,
-      borderRadius: BorderRadius.circular(12),
-      elevation: isSelected ? 4 : 1,
+      color: isSelected ? const Color(0xFF09090B) : Colors.white,
+      borderRadius: BorderRadius.circular(16),
       child: InkWell(
         onTap: () {
           setState(() {
@@ -284,23 +272,31 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
             }
           });
         },
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(16),
         child: Container(
-          padding: const EdgeInsets.symmetric(vertical: 16),
+          padding: const EdgeInsets.symmetric(vertical: 18),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(16),
+            border: isSelected
+                ? Border.all(color: const Color(0xFFD9A638), width: 1.5)
+                : null,
+          ),
           child: Column(
             children: [
               Icon(
                 icon,
-                color: isSelected ? Colors.white : Colors.blueAccent,
-                size: 32,
+                color: isSelected
+                    ? const Color(0xFFF2D06B)
+                    : const Color(0xFF09090B),
+                size: 28,
               ),
               const SizedBox(height: 8),
               Text(
                 label,
-                style: GoogleFonts.poppins(
-                  fontSize: 14,
-                  fontWeight: FontWeight.w600,
-                  color: isSelected ? Colors.white : Colors.black87,
+                style: GoogleFonts.plusJakartaSans(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w700,
+                  color: isSelected ? Colors.white : const Color(0xFF09090B),
                 ),
               ),
             ],
@@ -315,28 +311,35 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
 
     return Expanded(
       child: Material(
-        color: isSelected ? Colors.blueAccent : Colors.white,
-        borderRadius: BorderRadius.circular(12),
-        elevation: isSelected ? 4 : 1,
+        color: isSelected ? const Color(0xFF09090B) : Colors.white,
+        borderRadius: BorderRadius.circular(14),
         child: InkWell(
           onTap: () => _updateCash(amount),
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(14),
           child: Container(
-            padding: const EdgeInsets.symmetric(vertical: 16),
+            padding: const EdgeInsets.symmetric(vertical: 14),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(14),
+              border: isSelected
+                  ? Border.all(color: const Color(0xFFD9A638), width: 1.5)
+                  : null,
+            ),
             child: Column(
               children: [
                 Icon(
-                  Icons.payments_outlined,
-                  color: isSelected ? Colors.white : Colors.blueAccent,
-                  size: 24,
+                  FIcons.banknote,
+                  color: isSelected
+                      ? const Color(0xFFF2D06B)
+                      : const Color(0xFF4B5563),
+                  size: 20,
                 ),
-                const SizedBox(height: 4),
+                const SizedBox(height: 5),
                 Text(
                   formatCurrency.format(amount),
-                  style: GoogleFonts.poppins(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w600,
-                    color: isSelected ? Colors.white : Colors.black87,
+                  style: GoogleFonts.plusJakartaSans(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w700,
+                    color: isSelected ? Colors.white : const Color(0xFF09090B),
                   ),
                 ),
               ],
@@ -350,78 +353,77 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.grey.shade100,
+      backgroundColor: const Color(0xFFF6F7F9),
       appBar: AppBar(
         elevation: 0,
+        scrolledUnderElevation: 0,
+        backgroundColor: Colors.white,
+        leading: IconButton(
+          icon: const Icon(FIcons.arrowLeft, color: Color(0xFF09090B)),
+          onPressed: () => Navigator.pop(context),
+        ),
         title: Text(
           'Checkout',
-          style: GoogleFonts.poppins(
-            fontWeight: FontWeight.w600,
-            color: Colors.black,
+          style: GoogleFonts.plusJakartaSans(
+            fontWeight: FontWeight.w700,
+            color: const Color(0xFF09090B),
+            fontSize: 18,
           ),
         ),
-        backgroundColor: Colors.transparent,
-        iconTheme: const IconThemeData(color: Colors.black),
         centerTitle: true,
-        flexibleSpace: Container(
-          decoration: const BoxDecoration(
-            image: DecorationImage(
-              image: AssetImage("assets/images/bgwarung2.jpg"),
-              fit: BoxFit.cover,
-            ),
-          ),
-        ),
       ),
       body: SingleChildScrollView(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.all(18),
         child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            // Total Amount
-            Card(
-              elevation: 4,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(16),
-              ),
-              child: Container(
-                width: double.infinity,
-                padding: const EdgeInsets.all(20),
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    colors: [Colors.blue.shade700, Colors.blue.shade500],
+            // Total Belanja Hero Card
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(22),
+              decoration: BoxDecoration(
+                color: const Color(0xFF09090B),
+                borderRadius: BorderRadius.circular(20),
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black.withValues(alpha: 0.08),
+                    blurRadius: 16,
+                    offset: const Offset(0, 6),
                   ),
-                  borderRadius: BorderRadius.circular(16),
-                ),
-                child: Column(
-                  children: [
-                    Text(
-                      'Total Belanja',
-                      style: GoogleFonts.poppins(
-                        fontSize: 16,
-                        color: Colors.white70,
-                      ),
+                ],
+              ),
+              child: Column(
+                children: [
+                  Text(
+                    'Total Belanja',
+                    style: GoogleFonts.plusJakartaSans(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w500,
+                      color: const Color(0xFFA1A1AA),
                     ),
-                    const SizedBox(height: 8),
-                    Text(
-                      formatCurrency.format(widget.totalAmount),
-                      style: GoogleFonts.poppins(
-                        fontSize: 32,
-                        fontWeight: FontWeight.bold,
-                        color: Colors.white,
-                      ),
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    formatCurrency.format(widget.totalAmount),
+                    style: GoogleFonts.plusJakartaSans(
+                      fontSize: 32,
+                      fontWeight: FontWeight.w800,
+                      color: const Color(0xFFF2D06B),
+                      letterSpacing: -0.5,
                     ),
-                  ],
-                ),
+                  ),
+                ],
               ),
             ),
             const SizedBox(height: 24),
 
-            // Payment Method
+            // Metode Pembayaran
             Text(
               'Metode Pembayaran',
-              style: GoogleFonts.poppins(
+              style: GoogleFonts.plusJakartaSans(
                 fontSize: 16,
-                fontWeight: FontWeight.bold,
+                fontWeight: FontWeight.w700,
+                color: const Color(0xFF09090B),
               ),
             ),
             const SizedBox(height: 12),
@@ -431,7 +433,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                   child: _buildPaymentMethodButton(
                     method: 'cash',
                     label: 'Cash',
-                    icon: Icons.payments,
+                    icon: FIcons.banknote,
                   ),
                 ),
                 const SizedBox(width: 12),
@@ -439,7 +441,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                   child: _buildPaymentMethodButton(
                     method: 'qris',
                     label: 'QRIS',
-                    icon: Icons.qr_code,
+                    icon: FIcons.qrCode,
                   ),
                 ),
               ],
@@ -450,9 +452,10 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
             if (paymentMethod == 'cash') ...[
               Text(
                 'Nominal Cepat',
-                style: GoogleFonts.poppins(
+                style: GoogleFonts.plusJakartaSans(
                   fontSize: 16,
-                  fontWeight: FontWeight.bold,
+                  fontWeight: FontWeight.w700,
+                  color: const Color(0xFF09090B),
                 ),
               ),
               const SizedBox(height: 12),
@@ -468,12 +471,13 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
               const SizedBox(height: 24),
               Text(
                 'Uang Diterima',
-                style: GoogleFonts.poppins(
+                style: GoogleFonts.plusJakartaSans(
                   fontSize: 16,
-                  fontWeight: FontWeight.bold,
+                  fontWeight: FontWeight.w700,
+                  color: const Color(0xFF09090B),
                 ),
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: 10),
               TextField(
                 controller: cashController,
                 keyboardType: TextInputType.number,
@@ -497,78 +501,102 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                 ],
                 decoration: InputDecoration(
                   prefixText: 'Rp ',
+                  prefixStyle: GoogleFonts.plusJakartaSans(
+                    fontSize: 18,
+                    fontWeight: FontWeight.w700,
+                    color: const Color(0xFF09090B),
+                  ),
                   hintText: '0',
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(12),
+                  hintStyle: GoogleFonts.plusJakartaSans(
+                    fontSize: 18,
+                    fontWeight: FontWeight.w700,
+                    color: const Color(0xFF6B7280),
                   ),
                   filled: true,
                   fillColor: Colors.white,
+                  contentPadding: const EdgeInsets.symmetric(
+                    horizontal: 18,
+                    vertical: 16,
+                  ),
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(14),
+                    borderSide: BorderSide.none,
+                  ),
+                  focusedBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(14),
+                    borderSide: const BorderSide(
+                      color: Color(0xFFD9A638),
+                      width: 1.8,
+                    ),
+                  ),
                 ),
-                style: GoogleFonts.poppins(
-                  fontSize: 18,
-                  fontWeight: FontWeight.bold,
+                style: GoogleFonts.plusJakartaSans(
+                  fontSize: 19,
+                  fontWeight: FontWeight.w800,
+                  color: const Color(0xFF09090B),
                 ),
                 onChanged: _onCashInputChanged,
               ),
-              const SizedBox(height: 24),
-              Card(
-                color: changeAmount >= 0
-                    ? Colors.green.shade50
-                    : Colors.red.shade50,
-                child: Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Text(
-                        'Kembalian',
-                        style: GoogleFonts.poppins(
-                          fontSize: 16,
-                          fontWeight: FontWeight.w600,
-                        ),
+              const SizedBox(height: 18),
+              Container(
+                padding: const EdgeInsets.all(18),
+                decoration: BoxDecoration(
+                  color: changeAmount >= 0
+                      ? const Color(0xFFECFDF5)
+                      : const Color(0xFFFEF2F2),
+                  borderRadius: BorderRadius.circular(16),
+                ),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text(
+                      'Kembalian',
+                      style: GoogleFonts.plusJakartaSans(
+                        fontSize: 15.5,
+                        fontWeight: FontWeight.w700,
+                        color: const Color(0xFF09090B),
                       ),
-                      Text(
-                        formatCurrency.format(changeAmount),
-                        style: GoogleFonts.poppins(
-                          fontSize: 20,
-                          fontWeight: FontWeight.bold,
-                          color: changeAmount >= 0
-                              ? Colors.green.shade700
-                              : Colors.red.shade700,
-                        ),
+                    ),
+                    Text(
+                      formatCurrency.format(changeAmount),
+                      style: GoogleFonts.plusJakartaSans(
+                        fontSize: 21,
+                        fontWeight: FontWeight.w800,
+                        color: changeAmount >= 0
+                            ? const Color(0xFF16A34A)
+                            : const Color(0xFFDC2626),
                       ),
-                    ],
-                  ),
+                    ),
+                  ],
                 ),
               ),
             ],
 
-            const SizedBox(height: 32),
+            const SizedBox(height: 28),
 
             // Checkout Button
-            SizedBox(
-              width: double.infinity,
-              child: ElevatedButton(
-                onPressed: isProcessing ? null : _processCheckout,
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: Colors.green,
-                  foregroundColor: Colors.white,
-                  padding: const EdgeInsets.symmetric(vertical: 16),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                ),
-                child: isProcessing
-                    ? const CircularProgressIndicator(color: Colors.white)
-                    : Text(
-                        widget.editMode
-                            ? 'Update Pembelian'
-                            : 'Selesaikan Pembayaran',
-                        style: GoogleFonts.poppins(
-                          fontSize: 16,
-                          fontWeight: FontWeight.w600,
-                        ),
+            FButton(
+              onPress: isProcessing ? null : _processCheckout,
+              prefix: isProcessing
+                  ? const SizedBox(
+                      width: 18,
+                      height: 18,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2.2,
+                        color: Colors.white,
                       ),
+                    )
+                  : const Icon(
+                      FIcons.check,
+                      size: 20,
+                      color: Color(0xFFF2D06B),
+                    ),
+              child: Text(
+                isProcessing
+                    ? 'Memproses...'
+                    : (widget.editMode
+                        ? 'Update Pembelian'
+                        : 'Selesaikan Pembayaran'),
               ),
             ),
           ],
@@ -613,11 +641,11 @@ class _ReceiptPreviewDialogState extends State<_ReceiptPreviewDialog> {
 
   Future<void> _printReceipt() async {
     if (!widget.printerService.connected) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Printer belum terhubung'),
-          backgroundColor: Colors.orange,
-        ),
+      showWarungToast(
+        context,
+        title: 'Printer belum terhubung',
+        description: 'Hubungkan printer di menu Home terlebih dahulu.',
+        type: WarungToastType.warning,
       );
       return;
     }
@@ -636,34 +664,36 @@ class _ReceiptPreviewDialogState extends State<_ReceiptPreviewDialog> {
       );
 
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Struk berhasil dicetak!'),
-            backgroundColor: Colors.green,
-          ),
+        showWarungToast(
+          context,
+          title: 'Struk berhasil dicetak!',
+          type: WarungToastType.success,
         );
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Gagal mencetak: $e'),
-            backgroundColor: Colors.red,
-          ),
+        showWarungToast(
+          context,
+          title: 'Gagal mencetak',
+          description: '$e',
+          type: WarungToastType.error,
         );
       }
     } finally {
-      setState(() => isPrinting = false);
+      if (mounted) {
+        setState(() => isPrinting = false);
+      }
     }
   }
 
   @override
   Widget build(BuildContext context) {
     return Dialog(
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+      backgroundColor: Colors.white,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
       child: Container(
         constraints: BoxConstraints(
-          maxHeight: MediaQuery.of(context).size.height * 0.8,
+          maxHeight: MediaQuery.of(context).size.height * 0.82,
           maxWidth: 400,
         ),
         child: Column(
@@ -671,27 +701,27 @@ class _ReceiptPreviewDialogState extends State<_ReceiptPreviewDialog> {
           children: [
             // Header
             Container(
-              padding: const EdgeInsets.all(20),
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  colors: [Colors.green.shade600, Colors.green.shade400],
-                ),
-                borderRadius: const BorderRadius.only(
-                  topLeft: Radius.circular(20),
-                  topRight: Radius.circular(20),
-                ),
+              width: double.infinity,
+              padding: const EdgeInsets.all(22),
+              decoration: const BoxDecoration(
+                color: Color(0xFF09090B),
+                borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
               ),
               child: Column(
                 children: [
-                  const Icon(Icons.check_circle, color: Colors.white, size: 64),
+                  const Icon(
+                    FIcons.circleCheck,
+                    color: Color(0xFFF2D06B),
+                    size: 52,
+                  ),
                   const SizedBox(height: 12),
                   Text(
                     widget.editMode
-                        ? 'Pembelian Berhasil Diupdate!'
+                        ? 'Pembelian Diupdate!'
                         : 'Pembayaran Berhasil!',
-                    style: GoogleFonts.poppins(
-                      fontSize: 20,
-                      fontWeight: FontWeight.bold,
+                    style: GoogleFonts.plusJakartaSans(
+                      fontSize: 19,
+                      fontWeight: FontWeight.w800,
                       color: Colors.white,
                     ),
                     textAlign: TextAlign.center,
@@ -699,9 +729,10 @@ class _ReceiptPreviewDialogState extends State<_ReceiptPreviewDialog> {
                   const SizedBox(height: 4),
                   Text(
                     'Transaksi #${widget.dailyNumber}',
-                    style: GoogleFonts.poppins(
-                      fontSize: 14,
-                      color: Colors.white.withValues(alpha: 0.9),
+                    style: GoogleFonts.plusJakartaSans(
+                      fontSize: 13.5,
+                      color: const Color(0xFFF2D06B),
+                      fontWeight: FontWeight.w600,
                     ),
                   ),
                 ],
@@ -715,32 +746,32 @@ class _ReceiptPreviewDialogState extends State<_ReceiptPreviewDialog> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    // Store Info
                     Center(
                       child: Column(
                         children: [
                           Text(
                             'TOKO RIZKI',
-                            style: GoogleFonts.poppins(
-                              fontSize: 18,
-                              fontWeight: FontWeight.bold,
+                            style: GoogleFonts.plusJakartaSans(
+                              fontSize: 17,
+                              fontWeight: FontWeight.w800,
+                              color: const Color(0xFF09090B),
                             ),
                           ),
-                          const SizedBox(height: 4),
+                          const SizedBox(height: 2),
                           Text(
                             DateFormat(
                               'dd MMM yyyy, HH:mm',
                             ).format(DateTime.now()),
-                            style: GoogleFonts.poppins(
-                              fontSize: 12,
-                              color: Colors.grey.shade600,
+                            style: GoogleFonts.plusJakartaSans(
+                              fontSize: 12.5,
+                              color: const Color(0xFF4B5563),
                             ),
                           ),
                         ],
                       ),
                     ),
-                    const SizedBox(height: 20),
-                    const Divider(),
+                    const SizedBox(height: 16),
+                    const Divider(color: Color(0xFFE5E7EB)),
                     const SizedBox(height: 12),
 
                     // Items
@@ -765,17 +796,19 @@ class _ReceiptPreviewDialogState extends State<_ReceiptPreviewDialog> {
                                 Expanded(
                                   child: Text(
                                     item['name'],
-                                    style: GoogleFonts.poppins(
-                                      fontSize: 13,
-                                      fontWeight: FontWeight.w600,
+                                    style: GoogleFonts.plusJakartaSans(
+                                      fontSize: 13.5,
+                                      fontWeight: FontWeight.w700,
+                                      color: const Color(0xFF09090B),
                                     ),
                                   ),
                                 ),
                                 Text(
                                   widget.formatCurrency.format(subtotal),
-                                  style: GoogleFonts.poppins(
-                                    fontSize: 13,
-                                    fontWeight: FontWeight.bold,
+                                  style: GoogleFonts.plusJakartaSans(
+                                    fontSize: 13.5,
+                                    fontWeight: FontWeight.w700,
+                                    color: const Color(0xFF09090B),
                                   ),
                                 ),
                               ],
@@ -783,9 +816,9 @@ class _ReceiptPreviewDialogState extends State<_ReceiptPreviewDialog> {
                             const SizedBox(height: 2),
                             Text(
                               '$qtyText ${item['unit']} × ${widget.formatCurrency.format(price)}',
-                              style: GoogleFonts.poppins(
-                                fontSize: 11,
-                                color: Colors.grey.shade600,
+                              style: GoogleFonts.plusJakartaSans(
+                                fontSize: 12,
+                                color: const Color(0xFF4B5563),
                               ),
                             ),
                           ],
@@ -793,7 +826,7 @@ class _ReceiptPreviewDialogState extends State<_ReceiptPreviewDialog> {
                       );
                     }),
 
-                    const Divider(),
+                    const Divider(color: Color(0xFFE5E7EB)),
                     const SizedBox(height: 12),
 
                     // Total
@@ -802,17 +835,18 @@ class _ReceiptPreviewDialogState extends State<_ReceiptPreviewDialog> {
                       children: [
                         Text(
                           'TOTAL',
-                          style: GoogleFonts.poppins(
-                            fontSize: 16,
-                            fontWeight: FontWeight.bold,
+                          style: GoogleFonts.plusJakartaSans(
+                            fontSize: 15.5,
+                            fontWeight: FontWeight.w800,
+                            color: const Color(0xFF09090B),
                           ),
                         ),
                         Text(
                           widget.formatCurrency.format(widget.totalAmount),
-                          style: GoogleFonts.poppins(
+                          style: GoogleFonts.plusJakartaSans(
                             fontSize: 18,
-                            fontWeight: FontWeight.bold,
-                            color: Colors.green.shade700,
+                            fontWeight: FontWeight.w800,
+                            color: const Color(0xFFB7841E),
                           ),
                         ),
                       ],
@@ -821,10 +855,10 @@ class _ReceiptPreviewDialogState extends State<_ReceiptPreviewDialog> {
 
                     // Payment Details
                     Container(
-                      padding: const EdgeInsets.all(12),
+                      padding: const EdgeInsets.all(14),
                       decoration: BoxDecoration(
-                        color: Colors.grey.shade50,
-                        borderRadius: BorderRadius.circular(8),
+                        color: const Color(0xFFF6F7F9),
+                        borderRadius: BorderRadius.circular(12),
                       ),
                       child: Column(
                         children: [
@@ -833,29 +867,28 @@ class _ReceiptPreviewDialogState extends State<_ReceiptPreviewDialog> {
                             children: [
                               Text(
                                 'Metode',
-                                style: GoogleFonts.poppins(fontSize: 12),
+                                style: GoogleFonts.plusJakartaSans(
+                                  fontSize: 12.5,
+                                  color: const Color(0xFF4B5563),
+                                ),
                               ),
                               Container(
                                 padding: const EdgeInsets.symmetric(
-                                  horizontal: 8,
+                                  horizontal: 10,
                                   vertical: 4,
                                 ),
                                 decoration: BoxDecoration(
-                                  color: widget.paymentMethod == 'cash'
-                                      ? Colors.green.shade100
-                                      : Colors.blue.shade100,
-                                  borderRadius: BorderRadius.circular(4),
+                                  color: const Color(0xFFFAF6EB),
+                                  borderRadius: BorderRadius.circular(6),
                                 ),
                                 child: Text(
                                   widget.paymentMethod == 'cash'
                                       ? 'TUNAI'
                                       : 'QRIS',
-                                  style: GoogleFonts.poppins(
-                                    fontSize: 11,
-                                    fontWeight: FontWeight.w600,
-                                    color: widget.paymentMethod == 'cash'
-                                        ? Colors.green.shade700
-                                        : Colors.blue.shade700,
+                                  style: GoogleFonts.plusJakartaSans(
+                                    fontSize: 11.5,
+                                    fontWeight: FontWeight.w700,
+                                    color: const Color(0xFFB7841E),
                                   ),
                                 ),
                               ),
@@ -869,15 +902,19 @@ class _ReceiptPreviewDialogState extends State<_ReceiptPreviewDialog> {
                               children: [
                                 Text(
                                   'Tunai',
-                                  style: GoogleFonts.poppins(fontSize: 12),
+                                  style: GoogleFonts.plusJakartaSans(
+                                    fontSize: 12.5,
+                                    color: const Color(0xFF4B5563),
+                                  ),
                                 ),
                                 Text(
                                   widget.formatCurrency.format(
                                     widget.cashReceived,
                                   ),
-                                  style: GoogleFonts.poppins(
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.w600,
+                                  style: GoogleFonts.plusJakartaSans(
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w700,
+                                    color: const Color(0xFF09090B),
                                   ),
                                 ),
                               ],
@@ -888,16 +925,19 @@ class _ReceiptPreviewDialogState extends State<_ReceiptPreviewDialog> {
                               children: [
                                 Text(
                                   'Kembali',
-                                  style: GoogleFonts.poppins(fontSize: 12),
+                                  style: GoogleFonts.plusJakartaSans(
+                                    fontSize: 12.5,
+                                    color: const Color(0xFF4B5563),
+                                  ),
                                 ),
                                 Text(
                                   widget.formatCurrency.format(
                                     widget.changeAmount,
                                   ),
-                                  style: GoogleFonts.poppins(
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.w600,
-                                    color: Colors.green.shade700,
+                                  style: GoogleFonts.plusJakartaSans(
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w700,
+                                    color: const Color(0xFF16A34A),
                                   ),
                                 ),
                               ],
@@ -911,10 +951,10 @@ class _ReceiptPreviewDialogState extends State<_ReceiptPreviewDialog> {
                     Center(
                       child: Text(
                         'Terima kasih telah berbelanja!',
-                        style: GoogleFonts.poppins(
-                          fontSize: 12,
+                        style: GoogleFonts.plusJakartaSans(
+                          fontSize: 12.5,
                           fontStyle: FontStyle.italic,
-                          color: Colors.grey.shade600,
+                          color: const Color(0xFF4B5563),
                         ),
                       ),
                     ),
@@ -925,94 +965,69 @@ class _ReceiptPreviewDialogState extends State<_ReceiptPreviewDialog> {
 
             // Action Buttons
             Container(
-              padding: const EdgeInsets.all(20),
-              decoration: BoxDecoration(
-                color: Colors.grey.shade50,
-                borderRadius: const BorderRadius.only(
-                  bottomLeft: Radius.circular(20),
-                  bottomRight: Radius.circular(20),
+              padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
+              decoration: const BoxDecoration(
+                color: Color(0xFFF6F7F9),
+                borderRadius: BorderRadius.vertical(
+                  bottom: Radius.circular(22),
                 ),
               ),
               child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   if (widget.printerService.connected)
-                    SizedBox(
-                      width: double.infinity,
-                      child: ElevatedButton.icon(
-                        onPressed: isPrinting ? null : _printReceipt,
-                        icon: isPrinting
-                            ? const SizedBox(
-                                width: 20,
-                                height: 20,
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2,
-                                  color: Colors.white,
-                                ),
-                              )
-                            : const Icon(Icons.print),
-                        label: Text(
-                          isPrinting ? 'Mencetak...' : 'Cetak Struk',
-                          style: GoogleFonts.poppins(
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: Colors.blue,
-                          foregroundColor: Colors.white,
-                          padding: const EdgeInsets.symmetric(vertical: 14),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                        ),
-                      ),
+                    FButton(
+                      onPress: isPrinting ? null : _printReceipt,
+                      prefix: isPrinting
+                          ? const SizedBox(
+                              width: 18,
+                              height: 18,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                color: Colors.white,
+                              ),
+                            )
+                          : const Icon(
+                              FIcons.printer,
+                              size: 18,
+                              color: Color(0xFFF2D06B),
+                            ),
+                      child: Text(isPrinting ? 'Mencetak...' : 'Cetak Struk'),
                     )
                   else
                     Container(
                       padding: const EdgeInsets.all(12),
                       decoration: BoxDecoration(
-                        color: Colors.orange.shade50,
-                        borderRadius: BorderRadius.circular(8),
-                        border: Border.all(color: Colors.orange.shade200),
+                        color: const Color(0xFFFFFBEB),
+                        borderRadius: BorderRadius.circular(12),
                       ),
                       child: Row(
                         children: [
-                          Icon(
-                            Icons.info_outline,
-                            color: Colors.orange.shade700,
-                            size: 20,
+                          const Icon(
+                            FIcons.triangleAlert,
+                            color: Color(0xFFD97706),
+                            size: 18,
                           ),
                           const SizedBox(width: 8),
                           Expanded(
                             child: Text(
                               'Printer belum terhubung',
-                              style: GoogleFonts.poppins(
-                                fontSize: 12,
-                                color: Colors.orange.shade900,
+                              style: GoogleFonts.plusJakartaSans(
+                                fontSize: 12.5,
+                                fontWeight: FontWeight.w600,
+                                color: const Color(0xFF92400E),
                               ),
                             ),
                           ),
                         ],
                       ),
                     ),
-                  const SizedBox(height: 12),
-                  SizedBox(
-                    width: double.infinity,
-                    child: OutlinedButton.icon(
-                      onPressed: () => Navigator.pop(context, true),
-                      icon: const Icon(Icons.check),
-                      label: Text(
-                        'Selesai',
-                        style: GoogleFonts.poppins(fontWeight: FontWeight.w600),
-                      ),
-                      style: OutlinedButton.styleFrom(
-                        foregroundColor: Colors.green,
-                        side: const BorderSide(color: Colors.green, width: 2),
-                        padding: const EdgeInsets.symmetric(vertical: 14),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                      ),
-                    ),
+                  const SizedBox(height: 10),
+                  FButton(
+                    style: FButtonStyle.outline(),
+                    prefix: const Icon(FIcons.check, size: 18),
+                    onPress: () => Navigator.pop(context, true),
+                    child: const Text('Selesai'),
                   ),
                 ],
               ),

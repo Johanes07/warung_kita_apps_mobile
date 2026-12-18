@@ -23,19 +23,19 @@ FThemeData buildWarungKitaTheme() {
   final inputTextStyle = GoogleFonts.plusJakartaSans(
     fontSize: 15,
     fontWeight: FontWeight.w500,
-    color: colors.foreground,
+    color: const Color(0xFF09090B),
   );
 
   final hintStyle = GoogleFonts.plusJakartaSans(
     fontSize: 15,
     fontWeight: FontWeight.w400,
-    color: const Color(0xFF9CA3AF),
+    color: const Color(0xFF6B7280),
   );
 
   final labelStyle = GoogleFonts.plusJakartaSans(
     fontSize: 14,
     fontWeight: FontWeight.w600,
-    color: colors.foreground,
+    color: const Color(0xFF09090B),
   );
 
   final textFieldStyle = base.textFieldStyle.copyWith(

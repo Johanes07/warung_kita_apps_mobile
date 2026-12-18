@@ -1,12 +1,14 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:forui/forui.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
+import 'package:warung_kita/Screens/Cashier/checkoutscreen.dart';
 import 'package:warung_kita/db/database_helper.dart';
 import 'package:warung_kita/services/printer_service.dart';
-import 'package:warung_kita/Screens/Cashier/checkoutscreen.dart';
+import 'package:warung_kita/utils/toast_helper.dart';
 
 class CashierScreen extends StatefulWidget {
   final bool editMode;
@@ -53,9 +55,16 @@ class _CashierScreenState extends State<CashierScreen> {
     }
   }
 
+  @override
+  void dispose() {
+    searchController.dispose();
+    super.dispose();
+  }
+
   Future<void> _loadDailyNumber() async {
     if (widget.transactionId != null) {
       final number = await _getDailyTransactionNumber(widget.transactionId!);
+      if (!mounted) return;
       setState(() {
         dailyTransactionNumber = number;
       });
@@ -108,6 +117,7 @@ class _CashierScreenState extends State<CashierScreen> {
     final db = await dbHelper.database;
     final result = await db.query('products', orderBy: 'name ASC');
 
+    if (!mounted) return;
     setState(() {
       products = result;
       filteredProducts = result;
@@ -137,7 +147,6 @@ class _CashierScreenState extends State<CashierScreen> {
     );
 
     if (result != null && result is String) {
-      // Cari di barcode produk dasar
       final product = products.firstWhere(
         (p) => p['barcode'] == result,
         orElse: () => {},
@@ -148,7 +157,6 @@ class _CashierScreenState extends State<CashierScreen> {
         return;
       }
 
-      // Jika tidak ketemu, cari di barcode satuan alternatif
       final db = await dbHelper.database;
       final unitResult = await db.rawQuery(
         '''
@@ -171,7 +179,6 @@ class _CashierScreenState extends State<CashierScreen> {
           'image_path': unitData['product_image'],
         };
 
-        // Langsung tambahkan satuan alternatif yang di-scan
         final selectedUnit = {
           'unit_name': unitData['unit_name'],
           'price': unitData['price'],
@@ -182,11 +189,11 @@ class _CashierScreenState extends State<CashierScreen> {
         _showQuantityDialog(productData, selectedUnit);
       } else {
         if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text('Barcode tidak ditemukan'),
-              backgroundColor: Colors.red,
-            ),
+          showWarungToast(
+            context,
+            title: 'Barcode tidak ditemukan',
+            description: 'Pastikan produk sudah terdaftar di stok.',
+            type: WarungToastType.error,
           );
         }
       }
@@ -210,97 +217,141 @@ class _CashierScreenState extends State<CashierScreen> {
 
     showModalBottomSheet(
       context: context,
+      backgroundColor: Colors.white,
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
-      builder: (context) {
+      builder: (sheetContext) {
         return Padding(
-          padding: const EdgeInsets.all(20),
+          padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
+              Center(
+                child: Container(
+                  width: 40,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFE5E7EB),
+                    borderRadius: BorderRadius.circular(2),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 18),
               Text(
                 'Pilih Satuan',
-                style: GoogleFonts.poppins(
-                  fontSize: 18,
-                  fontWeight: FontWeight.bold,
+                style: GoogleFonts.plusJakartaSans(
+                  fontSize: 19,
+                  fontWeight: FontWeight.w800,
+                  color: const Color(0xFF09090B),
                 ),
               ),
-              const SizedBox(height: 8),
+              const SizedBox(height: 4),
               Text(
                 product['name'],
-                style: GoogleFonts.poppins(
+                style: GoogleFonts.plusJakartaSans(
                   fontSize: 14,
-                  color: Colors.grey.shade600,
+                  color: const Color(0xFF4B5563),
                 ),
               ),
-              const Divider(height: 24),
+              const SizedBox(height: 16),
               ...unitOptions.map((unit) {
                 final unitImagePath = unit['image_path'];
-                return Card(
-                  margin: const EdgeInsets.only(bottom: 8),
-                  child: ListTile(
-                    leading: Container(
-                      width: 50,
-                      height: 50,
-                      decoration: BoxDecoration(
-                        color: Colors.grey.shade100,
-                        borderRadius: BorderRadius.circular(8),
+                return Container(
+                  margin: const EdgeInsets.only(bottom: 10),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFF6F7F9),
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                  child: Material(
+                    color: Colors.transparent,
+                    borderRadius: BorderRadius.circular(14),
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(14),
+                      onTap: () {
+                        Navigator.pop(sheetContext);
+                        _showQuantityDialog(product, unit);
+                      },
+                      child: Padding(
+                        padding: const EdgeInsets.all(12),
+                        child: Row(
+                          children: [
+                            Container(
+                              width: 46,
+                              height: 46,
+                              decoration: BoxDecoration(
+                                color: Colors.white,
+                                borderRadius: BorderRadius.circular(10),
+                              ),
+                              child: unitImagePath != null &&
+                                      unitImagePath.toString().isNotEmpty
+                                  ? ClipRRect(
+                                      borderRadius: BorderRadius.circular(10),
+                                      child: Image.file(
+                                        File(unitImagePath.toString()),
+                                        fit: BoxFit.cover,
+                                        errorBuilder: (_, __, ___) =>
+                                            const Icon(
+                                          FIcons.package,
+                                          size: 20,
+                                          color: Color(0xFF09090B),
+                                        ),
+                                      ),
+                                    )
+                                  : const Icon(
+                                      FIcons.package,
+                                      size: 20,
+                                      color: Color(0xFF09090B),
+                                    ),
+                            ),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    unit['unit_name'],
+                                    style: GoogleFonts.plusJakartaSans(
+                                      fontSize: 15,
+                                      fontWeight: FontWeight.w700,
+                                      color: const Color(0xFF09090B),
+                                    ),
+                                  ),
+                                  Text(
+                                    formatCurrency.format(unit['price']),
+                                    style: GoogleFonts.plusJakartaSans(
+                                      fontSize: 13.5,
+                                      fontWeight: FontWeight.w700,
+                                      color: const Color(0xFFB7841E),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            if (unit['is_base'] == true)
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 10,
+                                  vertical: 4,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: const Color(0xFFFAF6EB),
+                                  borderRadius: BorderRadius.circular(8),
+                                ),
+                                child: Text(
+                                  'Dasar',
+                                  style: GoogleFonts.plusJakartaSans(
+                                    fontSize: 11.5,
+                                    color: const Color(0xFFB7841E),
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                              ),
+                          ],
+                        ),
                       ),
-                      child:
-                          unitImagePath != null &&
-                              unitImagePath.toString().isNotEmpty
-                          ? ClipRRect(
-                              borderRadius: BorderRadius.circular(8),
-                              child: Image.file(
-                                File(unitImagePath.toString()),
-                                fit: BoxFit.cover,
-                                errorBuilder: (context, error, stackTrace) {
-                                  return Icon(
-                                    Icons.inventory_2,
-                                    color: Colors.grey.shade400,
-                                  );
-                                },
-                              ),
-                            )
-                          : Icon(
-                              Icons.inventory_2,
-                              color: Colors.grey.shade400,
-                            ),
                     ),
-                    title: Text(
-                      unit['unit_name'],
-                      style: GoogleFonts.poppins(fontWeight: FontWeight.w600),
-                    ),
-                    subtitle: Text(
-                      formatCurrency.format(unit['price']),
-                      style: GoogleFonts.poppins(fontSize: 13),
-                    ),
-                    trailing: unit['is_base']
-                        ? Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 8,
-                              vertical: 4,
-                            ),
-                            decoration: BoxDecoration(
-                              color: Colors.blue.shade100,
-                              borderRadius: BorderRadius.circular(4),
-                            ),
-                            child: Text(
-                              'Dasar',
-                              style: GoogleFonts.poppins(
-                                fontSize: 11,
-                                color: Colors.blue.shade700,
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                          )
-                        : null,
-                    onTap: () {
-                      Navigator.pop(context);
-                      _showQuantityDialog(product, unit);
-                    },
                   ),
                 );
               }),
@@ -308,6 +359,33 @@ class _CashierScreenState extends State<CashierScreen> {
           ),
         );
       },
+    );
+  }
+
+  InputDecoration _qtyInputDecoration() {
+    return InputDecoration(
+      labelText: 'Jumlah (koma untuk desimal)',
+      hintText: 'Contoh: 5 atau 2,5',
+      labelStyle: GoogleFonts.plusJakartaSans(
+        fontSize: 13.5,
+        fontWeight: FontWeight.w600,
+        color: const Color(0xFF374151),
+      ),
+      hintStyle: GoogleFonts.plusJakartaSans(
+        fontSize: 14,
+        color: const Color(0xFF6B7280),
+      ),
+      filled: true,
+      fillColor: const Color(0xFFF3F4F6),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+      border: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(14),
+        borderSide: BorderSide.none,
+      ),
+      focusedBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(14),
+        borderSide: const BorderSide(color: Color(0xFFD9A638), width: 1.8),
+      ),
     );
   }
 
@@ -319,20 +397,33 @@ class _CashierScreenState extends State<CashierScreen> {
 
     showDialog(
       context: context,
-      builder: (context) {
+      builder: (dialogContext) {
         return AlertDialog(
+          backgroundColor: Colors.white,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(20),
+          ),
           title: Text(
-            'Jumlah',
-            style: GoogleFonts.poppins(fontWeight: FontWeight.bold),
+            'Jumlah Pembelian',
+            style: GoogleFonts.plusJakartaSans(
+              fontSize: 18,
+              fontWeight: FontWeight.w700,
+              color: const Color(0xFF09090B),
+            ),
           ),
           content: Column(
             mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
                 '${product['name']} (${selectedUnit['unit_name']})',
-                style: GoogleFonts.poppins(fontSize: 13),
+                style: GoogleFonts.plusJakartaSans(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w600,
+                  color: const Color(0xFF4B5563),
+                ),
               ),
-              const SizedBox(height: 16),
+              const SizedBox(height: 14),
               TextField(
                 controller: qtyController,
                 keyboardType: const TextInputType.numberWithOptions(
@@ -341,33 +432,42 @@ class _CashierScreenState extends State<CashierScreen> {
                 inputFormatters: [
                   FilteringTextInputFormatter.allow(RegExp(r'[0-9,]')),
                 ],
-                decoration: InputDecoration(
-                  labelText: 'Jumlah (gunakan koma untuk desimal)',
-                  hintText: 'Contoh: 5 atau 2,5',
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(8),
-                  ),
+                style: GoogleFonts.plusJakartaSans(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w700,
+                  color: const Color(0xFF09090B),
                 ),
+                decoration: _qtyInputDecoration(),
                 autofocus: true,
               ),
             ],
           ),
           actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context),
-              child: const Text('Batal'),
-            ),
-            ElevatedButton(
-              onPressed: () {
-                final qty = double.tryParse(
-                  qtyController.text.replaceAll(',', '.'),
-                );
-                if (qty != null && qty > 0) {
-                  _addToCart(product, selectedUnit, qty);
-                  Navigator.pop(context);
-                }
-              },
-              child: const Text('Tambah'),
+            Row(
+              children: [
+                Expanded(
+                  child: FButton(
+                    style: FButtonStyle.outline(),
+                    onPress: () => Navigator.pop(dialogContext),
+                    child: const Text('Batal'),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: FButton(
+                    onPress: () {
+                      final qty = double.tryParse(
+                        qtyController.text.replaceAll(',', '.'),
+                      );
+                      if (qty != null && qty > 0) {
+                        _addToCart(product, selectedUnit, qty);
+                        Navigator.pop(dialogContext);
+                      }
+                    },
+                    child: const Text('Tambah'),
+                  ),
+                ),
+              ],
             ),
           ],
         );
@@ -386,21 +486,33 @@ class _CashierScreenState extends State<CashierScreen> {
 
     showDialog(
       context: context,
-      builder: (context) {
+      builder: (dialogContext) {
         return AlertDialog(
+          backgroundColor: Colors.white,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(20),
+          ),
           title: Text(
             'Edit Jumlah',
-            style: GoogleFonts.poppins(fontWeight: FontWeight.bold),
+            style: GoogleFonts.plusJakartaSans(
+              fontSize: 18,
+              fontWeight: FontWeight.w700,
+              color: const Color(0xFF09090B),
+            ),
           ),
           content: Column(
             mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
                 '${item['name']} (${item['unit']})',
-                style: GoogleFonts.poppins(fontSize: 13),
-                textAlign: TextAlign.center,
+                style: GoogleFonts.plusJakartaSans(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w600,
+                  color: const Color(0xFF4B5563),
+                ),
               ),
-              const SizedBox(height: 16),
+              const SizedBox(height: 14),
               TextField(
                 controller: qtyController,
                 keyboardType: const TextInputType.numberWithOptions(
@@ -409,36 +521,45 @@ class _CashierScreenState extends State<CashierScreen> {
                 inputFormatters: [
                   FilteringTextInputFormatter.allow(RegExp(r'[0-9,]')),
                 ],
-                decoration: InputDecoration(
-                  labelText: 'Jumlah (gunakan koma untuk desimal)',
-                  hintText: 'Contoh: 5 atau 2,5',
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(8),
-                  ),
+                style: GoogleFonts.plusJakartaSans(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w700,
+                  color: const Color(0xFF09090B),
                 ),
+                decoration: _qtyInputDecoration(),
                 autofocus: true,
               ),
             ],
           ),
           actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context),
-              child: const Text('Batal'),
-            ),
-            ElevatedButton(
-              onPressed: () {
-                final qty = double.tryParse(
-                  qtyController.text.replaceAll(',', '.'),
-                );
-                if (qty != null && qty > 0) {
-                  setState(() {
-                    cart[index]['qty'] = qty;
-                    _calculateTotal();
-                  });
-                  Navigator.pop(context);
-                }
-              },
-              child: const Text('Update'),
+            Row(
+              children: [
+                Expanded(
+                  child: FButton(
+                    style: FButtonStyle.outline(),
+                    onPress: () => Navigator.pop(dialogContext),
+                    child: const Text('Batal'),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: FButton(
+                    onPress: () {
+                      final qty = double.tryParse(
+                        qtyController.text.replaceAll(',', '.'),
+                      );
+                      if (qty != null && qty > 0) {
+                        setState(() {
+                          cart[index]['qty'] = qty;
+                          _calculateTotal();
+                        });
+                        Navigator.pop(dialogContext);
+                      }
+                    },
+                    child: const Text('Update'),
+                  ),
+                ),
+              ],
             ),
           ],
         );
@@ -471,12 +592,12 @@ class _CashierScreenState extends State<CashierScreen> {
       _calculateTotal();
     });
 
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text('${product['name']} ditambahkan ke keranjang'),
-        backgroundColor: Colors.green,
-        duration: const Duration(seconds: 1),
-      ),
+    showWarungToast(
+      context,
+      title: 'Ditambahkan ke keranjang',
+      description: '${product['name']} (${unit['unit_name']})',
+      type: WarungToastType.success,
+      duration: const Duration(seconds: 2),
     );
   }
 
@@ -497,24 +618,49 @@ class _CashierScreenState extends State<CashierScreen> {
   void _clearCart() {
     showDialog(
       context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Konfirmasi'),
-        content: const Text('Yakin ingin mengosongkan keranjang?'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Batal'),
+      builder: (dialogContext) => AlertDialog(
+        backgroundColor: Colors.white,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        title: Text(
+          'Kosongkan Keranjang?',
+          style: GoogleFonts.plusJakartaSans(
+            fontSize: 18,
+            fontWeight: FontWeight.w700,
+            color: const Color(0xFF09090B),
           ),
-          ElevatedButton(
-            onPressed: () {
-              setState(() {
-                cart.clear();
-                _calculateTotal();
-              });
-              Navigator.pop(context);
-            },
-            style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
-            child: const Text('Hapus', style: TextStyle(color: Colors.white)),
+        ),
+        content: Text(
+          'Semua item di keranjang akan dihapus.',
+          style: GoogleFonts.plusJakartaSans(
+            fontSize: 14,
+            color: const Color(0xFF4B5563),
+          ),
+        ),
+        actions: [
+          Row(
+            children: [
+              Expanded(
+                child: FButton(
+                  style: FButtonStyle.outline(),
+                  onPress: () => Navigator.pop(dialogContext),
+                  child: const Text('Batal'),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: FButton(
+                  style: FButtonStyle.destructive(),
+                  onPress: () {
+                    setState(() {
+                      cart.clear();
+                      _calculateTotal();
+                    });
+                    Navigator.pop(dialogContext);
+                  },
+                  child: const Text('Kosongkan'),
+                ),
+              ),
+            ],
           ),
         ],
       ),
@@ -532,31 +678,28 @@ class _CashierScreenState extends State<CashierScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.grey.shade100,
+      backgroundColor: const Color(0xFFF6F7F9),
       appBar: AppBar(
         elevation: 0,
+        scrolledUnderElevation: 0,
+        backgroundColor: Colors.white,
+        leading: IconButton(
+          icon: const Icon(FIcons.arrowLeft, color: Color(0xFF09090B)),
+          onPressed: () => Navigator.pop(context),
+        ),
         title: Text(
           widget.editMode ? 'Edit Pembelian' : 'Kasir',
-          style: GoogleFonts.poppins(
-            fontWeight: FontWeight.w600,
-            color: Colors.black,
+          style: GoogleFonts.plusJakartaSans(
+            fontWeight: FontWeight.w700,
+            color: const Color(0xFF09090B),
+            fontSize: 18,
           ),
         ),
-        backgroundColor: Colors.transparent,
-        iconTheme: const IconThemeData(color: Colors.black),
         centerTitle: true,
-        flexibleSpace: Container(
-          decoration: const BoxDecoration(
-            image: DecorationImage(
-              image: AssetImage("assets/images/bgwarung2.jpg"),
-              fit: BoxFit.cover,
-            ),
-          ),
-        ),
         actions: [
           if (cart.isNotEmpty)
             IconButton(
-              icon: const Icon(Icons.delete_sweep),
+              icon: const Icon(FIcons.trash2, color: Color(0xFFDC2626)),
               onPressed: _clearCart,
               tooltip: 'Kosongkan Keranjang',
             ),
@@ -564,39 +707,41 @@ class _CashierScreenState extends State<CashierScreen> {
       ),
       body: Column(
         children: [
+          // Search & Scan Bar
           Container(
-            padding: const EdgeInsets.all(16),
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 14),
             color: Colors.white,
             child: Row(
               children: [
                 Expanded(
-                  child: TextField(
+                  child: FTextField(
                     controller: searchController,
-                    decoration: InputDecoration(
-                      hintText: 'Cari produk...',
-                      prefixIcon: const Icon(Icons.search),
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      contentPadding: const EdgeInsets.symmetric(
-                        horizontal: 16,
-                        vertical: 12,
+                    hint: 'Cari produk atau barcode...',
+                    onChange: _filterProducts,
+                    prefixBuilder: (context, style, states) => const Padding(
+                      padding: EdgeInsetsDirectional.only(start: 14, end: 4),
+                      child: Icon(
+                        FIcons.search,
+                        size: 18,
+                        color: Color(0xFF4B5563),
                       ),
                     ),
-                    onChanged: _filterProducts,
                   ),
                 ),
-                const SizedBox(width: 12),
-                ElevatedButton.icon(
-                  onPressed: _scanBarcode,
-                  icon: const Icon(Icons.qr_code_scanner),
-                  label: const Text('Scan'),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: Colors.blue,
-                    foregroundColor: Colors.white,
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 16,
-                      vertical: 12,
+                const SizedBox(width: 10),
+                Material(
+                  color: const Color(0xFF09090B),
+                  borderRadius: BorderRadius.circular(14),
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(14),
+                    onTap: _scanBarcode,
+                    child: const Padding(
+                      padding: EdgeInsets.all(15),
+                      child: Icon(
+                        FIcons.scanBarcode,
+                        color: Color(0xFFF2D06B),
+                        size: 22,
+                      ),
                     ),
                   ),
                 ),
@@ -604,122 +749,142 @@ class _CashierScreenState extends State<CashierScreen> {
             ),
           ),
 
+          // Product Grid
           Expanded(
             child: isLoading
                 ? const Center(child: CircularProgressIndicator())
                 : filteredProducts.isEmpty
-                ? Center(
-                    child: Text(
-                      'Produk tidak ditemukan',
-                      style: GoogleFonts.poppins(color: Colors.grey.shade600),
-                    ),
-                  )
-                : GridView.builder(
-                    padding: const EdgeInsets.all(16),
-                    gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                      crossAxisCount: _getCrossAxisCount(context),
-                      crossAxisSpacing: 12,
-                      mainAxisSpacing: 12,
-                      childAspectRatio: 0.75,
-                    ),
-                    itemCount: filteredProducts.length,
-                    itemBuilder: (context, index) {
-                      final product = filteredProducts[index];
-                      final imagePath = product['image_path'];
-
-                      return Card(
-                        elevation: 2,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12),
+                    ? Center(
+                        child: Text(
+                          'Produk tidak ditemukan',
+                          style: GoogleFonts.plusJakartaSans(
+                            fontSize: 14.5,
+                            fontWeight: FontWeight.w500,
+                            color: const Color(0xFF4B5563),
+                          ),
                         ),
-                        child: InkWell(
-                          onTap: () => _showUnitSelectionDialog(product),
-                          borderRadius: BorderRadius.circular(12),
-                          child: Padding(
-                            padding: const EdgeInsets.all(12),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Container(
-                                  width: double.infinity,
-                                  height: 80,
-                                  decoration: BoxDecoration(
-                                    color: Colors.blue.shade50,
-                                    borderRadius: BorderRadius.circular(8),
-                                  ),
-                                  child:
-                                      imagePath != null &&
-                                          imagePath.toString().isNotEmpty
-                                      ? ClipRRect(
-                                          borderRadius: BorderRadius.circular(
-                                            8,
-                                          ),
-                                          child: Image.file(
-                                            File(imagePath.toString()),
-                                            fit: BoxFit.cover,
-                                            errorBuilder:
-                                                (context, error, stackTrace) {
-                                                  return Icon(
-                                                    Icons.inventory_2,
-                                                    size: 40,
-                                                    color: Colors.blue.shade700,
-                                                  );
-                                                },
-                                          ),
-                                        )
-                                      : Icon(
-                                          Icons.inventory_2,
-                                          size: 40,
-                                          color: Colors.blue.shade700,
-                                        ),
-                                ),
-                                const SizedBox(height: 8),
-                                Text(
-                                  product['name'],
-                                  style: GoogleFonts.poppins(
-                                    fontSize: 13,
-                                    fontWeight: FontWeight.w600,
-                                  ),
-                                  maxLines: 2,
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                                const Spacer(),
-                                Text(
-                                  formatCurrency.format(product['base_price']),
-                                  style: GoogleFonts.poppins(
-                                    fontSize: 14,
-                                    fontWeight: FontWeight.bold,
-                                    color: Colors.green.shade700,
-                                  ),
-                                ),
-                                Text(
-                                  'per ${product['base_unit']}',
-                                  style: GoogleFonts.poppins(
-                                    fontSize: 11,
-                                    color: Colors.grey.shade600,
-                                  ),
+                      )
+                    : GridView.builder(
+                        padding: const EdgeInsets.all(16),
+                        gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                          crossAxisCount: _getCrossAxisCount(context),
+                          crossAxisSpacing: 12,
+                          mainAxisSpacing: 12,
+                          childAspectRatio: 0.78,
+                        ),
+                        itemCount: filteredProducts.length,
+                        itemBuilder: (context, index) {
+                          final product = filteredProducts[index];
+                          final imagePath = product['image_path'];
+
+                          return Container(
+                            decoration: BoxDecoration(
+                              color: Colors.white,
+                              borderRadius: BorderRadius.circular(16),
+                              boxShadow: [
+                                BoxShadow(
+                                  color: Colors.black.withValues(alpha: 0.03),
+                                  blurRadius: 8,
+                                  offset: const Offset(0, 3),
                                 ),
                               ],
                             ),
-                          ),
-                        ),
-                      );
-                    },
-                  ),
+                            child: Material(
+                              color: Colors.transparent,
+                              borderRadius: BorderRadius.circular(16),
+                              child: InkWell(
+                                onTap: () => _showUnitSelectionDialog(product),
+                                borderRadius: BorderRadius.circular(16),
+                                child: Padding(
+                                  padding: const EdgeInsets.all(12),
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Container(
+                                        width: double.infinity,
+                                        height: 82,
+                                        decoration: BoxDecoration(
+                                          color: const Color(0xFFF3F4F6),
+                                          borderRadius:
+                                              BorderRadius.circular(12),
+                                        ),
+                                        child: imagePath != null &&
+                                                imagePath.toString().isNotEmpty
+                                            ? ClipRRect(
+                                                borderRadius:
+                                                    BorderRadius.circular(12),
+                                                child: Image.file(
+                                                  File(imagePath.toString()),
+                                                  fit: BoxFit.cover,
+                                                  errorBuilder: (_, __, ___) =>
+                                                      const Icon(
+                                                    FIcons.package,
+                                                    size: 32,
+                                                    color: Color(0xFF09090B),
+                                                  ),
+                                                ),
+                                              )
+                                            : const Icon(
+                                                FIcons.package,
+                                                size: 32,
+                                                color: Color(0xFF09090B),
+                                              ),
+                                      ),
+                                      const SizedBox(height: 10),
+                                      Text(
+                                        product['name'],
+                                        style: GoogleFonts.plusJakartaSans(
+                                          fontSize: 14,
+                                          fontWeight: FontWeight.w700,
+                                          color: const Color(0xFF09090B),
+                                        ),
+                                        maxLines: 2,
+                                        overflow: TextOverflow.ellipsis,
+                                      ),
+                                      const Spacer(),
+                                      Text(
+                                        formatCurrency
+                                            .format(product['base_price']),
+                                        style: GoogleFonts.plusJakartaSans(
+                                          fontSize: 14.5,
+                                          fontWeight: FontWeight.w800,
+                                          color: const Color(0xFFB7841E),
+                                        ),
+                                      ),
+                                      Text(
+                                        'per ${product['base_unit']}',
+                                        style: GoogleFonts.plusJakartaSans(
+                                          fontSize: 11.5,
+                                          color: const Color(0xFF4B5563),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ),
+                          );
+                        },
+                      ),
           ),
 
+          // Cart Bottom Sheet
           if (cart.isNotEmpty)
             Container(
               constraints: BoxConstraints(
-                maxHeight: MediaQuery.of(context).size.height * 0.5,
+                maxHeight: MediaQuery.of(context).size.height * 0.48,
               ),
               decoration: BoxDecoration(
                 color: Colors.white,
+                borderRadius: const BorderRadius.vertical(
+                  top: Radius.circular(22),
+                ),
                 boxShadow: [
                   BoxShadow(
-                    color: Colors.black.withValues(alpha: 0.1),
-                    blurRadius: 10,
-                    offset: const Offset(0, -5),
+                    color: Colors.black.withValues(alpha: 0.08),
+                    blurRadius: 16,
+                    offset: const Offset(0, -4),
                   ),
                 ],
               ),
@@ -727,34 +892,25 @@ class _CashierScreenState extends State<CashierScreen> {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   // Header Keranjang
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 16,
-                      vertical: 12,
-                    ),
-                    decoration: BoxDecoration(
-                      color: Colors.blue.shade50,
-                      border: Border(
-                        bottom: BorderSide(color: Colors.grey.shade300),
-                      ),
-                    ),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(18, 14, 18, 10),
                     child: Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
                         Row(
                           children: [
-                            Icon(
-                              Icons.shopping_cart,
-                              color: Colors.blue.shade700,
-                              size: 20,
+                            const Icon(
+                              FIcons.shoppingCart,
+                              color: Color(0xFF09090B),
+                              size: 19,
                             ),
                             const SizedBox(width: 8),
                             Text(
                               'Keranjang Belanja',
-                              style: GoogleFonts.poppins(
+                              style: GoogleFonts.plusJakartaSans(
                                 fontSize: 15,
-                                fontWeight: FontWeight.w600,
-                                color: Colors.blue.shade700,
+                                fontWeight: FontWeight.w700,
+                                color: const Color(0xFF09090B),
                               ),
                             ),
                           ],
@@ -765,15 +921,15 @@ class _CashierScreenState extends State<CashierScreen> {
                             vertical: 4,
                           ),
                           decoration: BoxDecoration(
-                            color: Colors.blue.shade700,
-                            borderRadius: BorderRadius.circular(12),
+                            color: const Color(0xFF09090B),
+                            borderRadius: BorderRadius.circular(10),
                           ),
                           child: Text(
                             '${cart.length} item',
-                            style: GoogleFonts.poppins(
+                            style: GoogleFonts.plusJakartaSans(
                               fontSize: 12,
-                              fontWeight: FontWeight.w600,
-                              color: Colors.white,
+                              fontWeight: FontWeight.w700,
+                              color: const Color(0xFFF2D06B),
                             ),
                           ),
                         ),
@@ -781,14 +937,18 @@ class _CashierScreenState extends State<CashierScreen> {
                     ),
                   ),
 
+                  const Divider(height: 1, color: Color(0xFFF3F4F6)),
+
                   // Daftar Item di Keranjang
                   Flexible(
                     child: ListView.separated(
                       shrinkWrap: true,
-                      padding: const EdgeInsets.symmetric(vertical: 8),
+                      padding: const EdgeInsets.symmetric(vertical: 6),
                       itemCount: cart.length,
-                      separatorBuilder: (context, index) =>
-                          Divider(height: 1, color: Colors.grey.shade200),
+                      separatorBuilder: (_, __) => const Divider(
+                        height: 1,
+                        color: Color(0xFFF3F4F6),
+                      ),
                       itemBuilder: (context, index) {
                         final item = cart[index];
                         final qty = item['qty'] is int
@@ -797,127 +957,72 @@ class _CashierScreenState extends State<CashierScreen> {
                         final price = (item['price'] as int).toDouble();
                         final subtotal = (price * qty).round();
 
-                        // Format qty: hilangkan .0 jika bilangan bulat
                         final qtyText = qty % 1 == 0
                             ? qty.toInt().toString()
                             : qty.toString().replaceAll('.', ',');
 
-                        return Container(
+                        return Padding(
                           padding: const EdgeInsets.symmetric(
-                            horizontal: 12,
-                            vertical: 8,
+                            horizontal: 16,
+                            vertical: 10,
                           ),
                           child: Row(
-                            crossAxisAlignment: CrossAxisAlignment.center,
                             children: [
-                              // Info Produk
                               Expanded(
                                 child: Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
                                     Text(
                                       item['name'],
-                                      style: GoogleFonts.poppins(
-                                        fontSize: 13,
-                                        fontWeight: FontWeight.w600,
+                                      style: GoogleFonts.plusJakartaSans(
+                                        fontSize: 14,
+                                        fontWeight: FontWeight.w700,
+                                        color: const Color(0xFF09090B),
                                       ),
-                                      maxLines: 2,
+                                      maxLines: 1,
                                       overflow: TextOverflow.ellipsis,
                                     ),
                                     const SizedBox(height: 2),
                                     Text(
                                       '${formatCurrency.format(price)} / ${item['unit']}',
-                                      style: GoogleFonts.poppins(
-                                        fontSize: 11,
-                                        color: Colors.grey.shade600,
+                                      style: GoogleFonts.plusJakartaSans(
+                                        fontSize: 12,
+                                        color: const Color(0xFF4B5563),
                                       ),
                                     ),
-                                    const SizedBox(height: 4),
+                                    const SizedBox(height: 3),
                                     Text(
                                       formatCurrency.format(subtotal),
-                                      style: GoogleFonts.poppins(
+                                      style: GoogleFonts.plusJakartaSans(
                                         fontSize: 14,
-                                        fontWeight: FontWeight.bold,
-                                        color: Colors.green.shade700,
+                                        fontWeight: FontWeight.w800,
+                                        color: const Color(0xFFB7841E),
                                       ),
                                     ),
                                   ],
                                 ),
                               ),
-                              const SizedBox(width: 8),
-                              // Kontrol Quantity
-                              Column(
+                              const SizedBox(width: 10),
+                              // Kontrol Quantity + Delete
+                              Row(
+                                mainAxisSize: MainAxisSize.min,
                                 children: [
-                                  // Tombol Delete
-                                  IconButton(
-                                    onPressed: () {
-                                      setState(() {
-                                        final removedItem = cart[index];
-                                        cart.removeAt(index);
-                                        _calculateTotal();
-
-                                        ScaffoldMessenger.of(
-                                          context,
-                                        ).clearSnackBars();
-                                        ScaffoldMessenger.of(
-                                          context,
-                                        ).showSnackBar(
-                                          SnackBar(
-                                            content: Text(
-                                              '${removedItem['name']} dihapus',
-                                            ),
-                                            backgroundColor: Colors.red,
-                                            duration: const Duration(
-                                              seconds: 2,
-                                            ),
-                                            action: SnackBarAction(
-                                              label: 'BATAL',
-                                              textColor: Colors.white,
-                                              onPressed: () {
-                                                setState(() {
-                                                  cart.insert(
-                                                    index,
-                                                    removedItem,
-                                                  );
-                                                  _calculateTotal();
-                                                });
-                                              },
-                                            ),
-                                          ),
-                                        );
-                                      });
-                                    },
-                                    icon: const Icon(
-                                      Icons.delete_outline,
-                                      color: Colors.red,
-                                      size: 20,
-                                    ),
-                                    padding: EdgeInsets.zero,
-                                    constraints: const BoxConstraints(
-                                      minWidth: 32,
-                                      minHeight: 32,
-                                    ),
-                                  ),
-                                  const SizedBox(height: 4),
-                                  // Kontrol +/-
                                   Container(
                                     decoration: BoxDecoration(
-                                      border: Border.all(
-                                        color: Colors.grey.shade300,
-                                      ),
-                                      borderRadius: BorderRadius.circular(8),
+                                      color: const Color(0xFFF3F4F6),
+                                      borderRadius: BorderRadius.circular(10),
                                     ),
                                     child: Row(
                                       mainAxisSize: MainAxisSize.min,
                                       children: [
-                                        // Tombol Minus
                                         InkWell(
+                                          borderRadius:
+                                              BorderRadius.circular(10),
                                           onTap: () {
                                             setState(() {
                                               if (qty > 1) {
                                                 cart[index]['qty'] = qty - 1;
                                               } else if (qty > 0.1) {
-                                                // Kurangi 0.1 jika qty < 1
                                                 final newQty =
                                                     (qty * 10 - 1) / 10;
                                                 cart[index]['qty'] = newQty > 0
@@ -927,70 +1032,88 @@ class _CashierScreenState extends State<CashierScreen> {
                                               _calculateTotal();
                                             });
                                           },
-                                          child: Container(
-                                            padding: const EdgeInsets.all(6),
+                                          child: const Padding(
+                                            padding: EdgeInsets.all(8),
                                             child: Icon(
-                                              Icons.remove,
-                                              size: 16,
-                                              color: Colors.grey.shade700,
+                                              FIcons.minus,
+                                              size: 15,
+                                              color: Color(0xFF09090B),
                                             ),
                                           ),
                                         ),
-                                        // Display Quantity (tap untuk edit manual)
                                         InkWell(
-                                          onTap: () {
-                                            _showEditQuantityDialog(
-                                              item,
-                                              index,
-                                            );
-                                          },
-                                          child: Container(
+                                          onTap: () => _showEditQuantityDialog(
+                                            item,
+                                            index,
+                                          ),
+                                          child: Padding(
                                             padding: const EdgeInsets.symmetric(
-                                              horizontal: 12,
+                                              horizontal: 10,
                                               vertical: 6,
-                                            ),
-                                            decoration: BoxDecoration(
-                                              color: Colors.grey.shade50,
-                                              border: Border.symmetric(
-                                                vertical: BorderSide(
-                                                  color: Colors.grey.shade300,
-                                                ),
-                                              ),
                                             ),
                                             child: Text(
                                               qtyText,
-                                              style: GoogleFonts.poppins(
-                                                fontSize: 13,
-                                                fontWeight: FontWeight.w600,
+                                              style: GoogleFonts.plusJakartaSans(
+                                                fontSize: 13.5,
+                                                fontWeight: FontWeight.w700,
+                                                color: const Color(0xFF09090B),
                                               ),
                                             ),
                                           ),
                                         ),
-                                        // Tombol Plus
                                         InkWell(
+                                          borderRadius:
+                                              BorderRadius.circular(10),
                                           onTap: () {
                                             setState(() {
                                               if (qty >= 1) {
                                                 cart[index]['qty'] = qty + 1;
                                               } else {
-                                                // Tambah 0.1 jika qty < 1
                                                 cart[index]['qty'] =
                                                     (qty * 10 + 1) / 10;
                                               }
                                               _calculateTotal();
                                             });
                                           },
-                                          child: Container(
-                                            padding: const EdgeInsets.all(6),
+                                          child: const Padding(
+                                            padding: EdgeInsets.all(8),
                                             child: Icon(
-                                              Icons.add,
-                                              size: 16,
-                                              color: Colors.grey.shade700,
+                                              FIcons.plus,
+                                              size: 15,
+                                              color: Color(0xFF09090B),
                                             ),
                                           ),
                                         ),
                                       ],
                                     ),
+                                  ),
+                                  const SizedBox(width: 6),
+                                  IconButton(
+                                    onPressed: () {
+                                      final removedName = item['name'];
+                                      setState(() {
+                                        cart.removeAt(index);
+                                        _calculateTotal();
+                                      });
+                                      showWarungToast(
+                                        context,
+                                        title: 'Item dihapus',
+                                        description:
+                                            '$removedName dihapus dari keranjang.',
+                                        type: WarungToastType.info,
+                                        duration: const Duration(seconds: 2),
+                                      );
+                                    },
+                                    icon: const Icon(
+                                      FIcons.trash2,
+                                      color: Color(0xFFDC2626),
+                                      size: 18,
+                                    ),
+                                    constraints: const BoxConstraints(
+                                      minWidth: 34,
+                                      minHeight: 34,
+                                    ),
+                                    padding: EdgeInsets.zero,
                                   ),
                                 ],
                               ),
@@ -1001,12 +1124,12 @@ class _CashierScreenState extends State<CashierScreen> {
                     ),
                   ),
 
-                  // Total dan Tombol Checkout
+                  // Total & Checkout Button
                   Container(
-                    padding: const EdgeInsets.all(16),
-                    decoration: BoxDecoration(
+                    padding: const EdgeInsets.fromLTRB(18, 12, 18, 18),
+                    decoration: const BoxDecoration(
                       border: Border(
-                        top: BorderSide(color: Colors.grey.shade300, width: 2),
+                        top: BorderSide(color: Color(0xFFF3F4F6), width: 1.5),
                       ),
                     ),
                     child: Column(
@@ -1016,87 +1139,62 @@ class _CashierScreenState extends State<CashierScreen> {
                           children: [
                             Text(
                               'Total Belanja',
-                              style: GoogleFonts.poppins(
-                                fontSize: 16,
+                              style: GoogleFonts.plusJakartaSans(
+                                fontSize: 15,
                                 fontWeight: FontWeight.w600,
+                                color: const Color(0xFF4B5563),
                               ),
                             ),
                             Text(
                               formatCurrency.format(totalAmount),
-                              style: GoogleFonts.poppins(
+                              style: GoogleFonts.plusJakartaSans(
                                 fontSize: 22,
-                                fontWeight: FontWeight.bold,
-                                color: Colors.green.shade700,
+                                fontWeight: FontWeight.w800,
+                                color: const Color(0xFF09090B),
                               ),
                             ),
                           ],
                         ),
                         const SizedBox(height: 12),
-                        SizedBox(
-                          width: double.infinity,
-                          child: ElevatedButton(
-                            onPressed: () async {
-                              final result = await Navigator.push(
-                                context,
-                                MaterialPageRoute(
-                                  builder: (context) => CheckoutScreen(
-                                    cart: cart,
-                                    totalAmount: totalAmount,
-                                    editMode: widget.editMode,
-                                    transactionId: widget.transactionId,
-                                    dailyNumber: dailyTransactionNumber,
-                                  ),
+                        FButton(
+                          onPress: () async {
+                            final result = await Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                builder: (context) => CheckoutScreen(
+                                  cart: cart,
+                                  totalAmount: totalAmount,
+                                  editMode: widget.editMode,
+                                  transactionId: widget.transactionId,
+                                  dailyNumber: dailyTransactionNumber,
                                 ),
-                              );
-
-                              if (result == true && mounted) {
-                                // Jika edit mode, kembali ke halaman sebelumnya
-                                if (widget.editMode) {
-                                  if (context.mounted) {
-                                    Navigator.pop(context, true);
-                                  }
-                                } else {
-                                  // Jika transaksi baru, kosongkan keranjang
-                                  setState(() {
-                                    cart.clear();
-                                    _calculateTotal();
-                                  });
-                                  ScaffoldMessenger.of(context).showSnackBar(
-                                    const SnackBar(
-                                      content: Text(
-                                        'Transaksi berhasil! Siap untuk transaksi baru.',
-                                      ),
-                                      backgroundColor: Colors.green,
-                                      duration: Duration(seconds: 2),
-                                    ),
-                                  );
-                                }
-                              }
-                            },
-                            style: ElevatedButton.styleFrom(
-                              backgroundColor: Colors.green,
-                              foregroundColor: Colors.white,
-                              padding: const EdgeInsets.symmetric(vertical: 16),
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(12),
                               ),
-                            ),
-                            child: Row(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              children: [
-                                const Icon(Icons.payment, size: 20),
-                                const SizedBox(width: 8),
-                                Text(
-                                  widget.editMode
-                                      ? 'Update Pembelian'
-                                      : 'Checkout',
-                                  style: GoogleFonts.poppins(
-                                    fontSize: 16,
-                                    fontWeight: FontWeight.w600,
-                                  ),
-                                ),
-                              ],
-                            ),
+                            );
+
+                            if (result == true && context.mounted) {
+                              if (widget.editMode) {
+                                Navigator.pop(context, true);
+                              } else {
+                                setState(() {
+                                  cart.clear();
+                                  _calculateTotal();
+                                });
+                                showWarungToast(
+                                  context,
+                                  title: 'Transaksi selesai!',
+                                  description: 'Siap untuk transaksi baru.',
+                                  type: WarungToastType.success,
+                                );
+                              }
+                            }
+                          },
+                          prefix: const Icon(
+                            FIcons.creditCard,
+                            size: 19,
+                            color: Color(0xFFF2D06B),
+                          ),
+                          child: Text(
+                            widget.editMode ? 'Update Pembelian' : 'Checkout',
                           ),
                         ),
                       ],
@@ -1123,8 +1221,18 @@ class _BarcodeScannerScreenState extends State<BarcodeScannerScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Scan Barcode'),
-        backgroundColor: Colors.black,
+        backgroundColor: const Color(0xFF09090B),
+        leading: IconButton(
+          icon: const Icon(FIcons.arrowLeft, color: Colors.white),
+          onPressed: () => Navigator.pop(context),
+        ),
+        title: Text(
+          'Scan Barcode',
+          style: GoogleFonts.plusJakartaSans(
+            color: Colors.white,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
       ),
       body: MobileScanner(
         onDetect: (capture) {
