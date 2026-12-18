@@ -16,6 +16,14 @@ subprojects {
     project.layout.buildDirectory.value(newSubprojectBuildDir)
 }
 subprojects {
+    plugins.withId("com.android.library") {
+        val android = extensions.findByType(com.android.build.gradle.LibraryExtension::class.java)
+        if (android != null && android.namespace.isNullOrEmpty()) {
+            android.namespace = project.group.toString()
+        }
+    }
+}
+subprojects {
     project.evaluationDependsOn(":app")
 }
 

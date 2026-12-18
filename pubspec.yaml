@@ -84,6 +84,7 @@ flutter:
   assets:
     - assets/icons/
     - assets/images/
+    - assets/logoapps/
     - assets/database/warung_kita.sqlite
     - assets/rive/auth_teddy.riv
 
@@ -116,9 +117,10 @@ flutter:
 flutter_launcher_icons:
   android: true
   ios: true
-  image_path: "assets/images/shops2.png"
-  adaptive_icon_background: "#ffffff" # Warna background (Android Adaptive Icon)
-  adaptive_icon_foreground: "assets/images/shops2.png" # Opsional untuk Android
+  image_path: "assets/logoapps/LOGOAPPS.png"
+  remove_alpha_ios: true
+  adaptive_icon_background: "#1C1C1E"
+  adaptive_icon_foreground: "assets/logoapps/LOGOAPPS.png"
 
 fonts:
   - family: Poppins
