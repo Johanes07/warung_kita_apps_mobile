@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
+import 'package:forui/forui.dart';
 import 'package:google_fonts/google_fonts.dart';
-import 'package:rive/rive.dart';
 import 'package:warung_kita/Screens/Home/homescreen.dart';
 import 'package:warung_kita/Screens/Register/registerscreen.dart';
 import 'package:warung_kita/db/database_helper.dart';
@@ -18,65 +17,12 @@ class _LoginScreenState extends State<LoginScreen> {
   final TextEditingController passwordController = TextEditingController();
 
   bool _isLoading = false;
-  bool _obscurePassword = true;
-
-  /// === Variabel Animasi Rive ===
-  Artboard? _riveArtboard;
-  SMIInput<bool>? isFocus; // Fokus di email field
-  SMIInput<bool>? isPrivateField; // Fokus di password field
-  SMIInput<bool>? isPrivateFieldShow; // Toggle password show/hide
-  SMIInput<double>? numLook; // Teddy melihat panjang teks email
-  SMITrigger? successTrigger; // Trigger animasi sukses login
-  SMITrigger? failTrigger; // Trigger animasi gagal login
 
   @override
-  void initState() {
-    super.initState();
-    _loadRive();
-  }
-
-  /// === Load File Rive ===
-  Future<void> _loadRive() async {
-    try {
-      // ✅ WAJIB inisialisasi sebelum memanggil RiveFile.import()
-      await RiveFile.initialize();
-
-      final data = await rootBundle.load('assets/rive/auth_teddy.riv');
-      final file = RiveFile.import(data);
-      final artboard = file.mainArtboard;
-
-      // Pastikan nama State Machine di Rive benar
-      final controller = StateMachineController.fromArtboard(
-        artboard,
-        'Login Machine', // Nama state machine di file Rive
-      );
-
-      if (controller != null) {
-        artboard.addController(controller);
-
-        /// Hubungkan input dengan state machine di Rive
-        isFocus = controller.findInput<bool>('isFocus');
-        isPrivateField = controller.findInput<bool>('isPrivateField');
-        isPrivateFieldShow = controller.findInput<bool>('isPrivateFieldShow');
-        numLook = controller.findInput<double>('numLook');
-
-        /// ✅ Trigger state
-        successTrigger = controller.findInput<bool>('success') as SMITrigger?;
-        failTrigger = controller.findInput<bool>('fail') as SMITrigger?;
-
-        // Debugging
-        debugPrint("SuccessTrigger ditemukan: $successTrigger");
-        debugPrint("FailTrigger ditemukan: $failTrigger");
-      } else {
-        debugPrint("❌ State Machine 'Login Machine' tidak ditemukan di file Rive!");
-      }
-
-      setState(() {
-        _riveArtboard = artboard;
-      });
-    } catch (e) {
-      debugPrint("Error saat load Rive: $e");
-    }
+  void dispose() {
+    usernameController.dispose();
+    passwordController.dispose();
+    super.dispose();
   }
 
   /// === Fungsi Login ===
@@ -111,10 +57,6 @@ class _LoginScreenState extends State<LoginScreen> {
       });
 
       if (result.isNotEmpty) {
-        // ✅ Trigger animasi sukses
-        successTrigger?.fire();
-        debugPrint("Trigger sukses dipanggil");
-
         final int userId = result.first['id'] as int;
 
         _showSnackBar('Login berhasil!', Colors.green);
@@ -130,9 +72,6 @@ class _LoginScreenState extends State<LoginScreen> {
           }
         });
       } else {
-        // ❌ Trigger animasi gagal
-        failTrigger?.fire();
-        debugPrint("Trigger gagal dipanggil");
         _showSnackBar('Username atau password salah', Colors.red);
       }
     } catch (e) {
@@ -158,176 +97,122 @@ class _LoginScreenState extends State<LoginScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      body: Stack(
-        children: [
-          /// === Background ===
-          Container(
-            decoration: const BoxDecoration(
-              image: DecorationImage(
-                image: AssetImage("assets/images/bgwarung.jpeg"),
-                fit: BoxFit.cover,
-              ),
-            ),
-          ),
-          Container(color: Colors.black.withOpacity(0.5)),
+      backgroundColor: Colors.white,
+      body: SafeArea(
+        child: Center(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.symmetric(horizontal: 26, vertical: 28),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 420),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  // Logo bersih tanpa lingkaran glow
+                  Center(
+                    child: Image.asset(
+                      'assets/logoapps/LOGOAPPS.png',
+                      width: 84,
+                      height: 84,
+                      fit: BoxFit.contain,
+                    ),
+                  ),
+                  const SizedBox(height: 24),
 
-          /// === Konten Utama ===
-          Center(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.symmetric(horizontal: 30),
-              child: Card(
-                elevation: 10,
-                color: Colors.white.withOpacity(0.9),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(20),
-                ),
-                child: Padding(
-                  padding: const EdgeInsets.all(25),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
+                  // Heading & Subtitle besar dan jelas
+                  Text(
+                    'Selamat Datang',
+                    textAlign: TextAlign.center,
+                    style: GoogleFonts.plusJakartaSans(
+                      fontSize: 28,
+                      fontWeight: FontWeight.w800,
+                      color: const Color(0xFF18181B),
+                      letterSpacing: -0.5,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    'Masuk ke Warung Kita untuk kelola kasir & stok harianmu',
+                    textAlign: TextAlign.center,
+                    style: GoogleFonts.plusJakartaSans(
+                      fontSize: 15,
+                      height: 1.45,
+                      color: const Color(0xFF6B7280),
+                    ),
+                  ),
+                  const SizedBox(height: 36),
+
+                  // Form tanpa border card kaku
+                  FTextField(
+                    controller: usernameController,
+                    label: const Text('Username'),
+                    hint: 'Masukkan username',
+                    textInputAction: TextInputAction.next,
+                    prefixBuilder: (context, style, states) => const Padding(
+                      padding: EdgeInsetsDirectional.only(start: 14, end: 4),
+                      child: Icon(
+                        FIcons.user,
+                        size: 20,
+                        color: Color(0xFF6B7280),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 20),
+
+                  FTextField.password(
+                    controller: passwordController,
+                    label: const Text('Password'),
+                    hint: 'Masukkan password',
+                    textInputAction: TextInputAction.done,
+                    onSubmit: (_) {
+                      if (!_isLoading) {
+                        loginUser();
+                      }
+                    },
+                    prefixBuilder: (context, style, obscure, states) =>
+                        const Padding(
+                      padding: EdgeInsetsDirectional.only(start: 14, end: 4),
+                      child: Icon(
+                        FIcons.lock,
+                        size: 20,
+                        color: Color(0xFF6B7280),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 28),
+
+                  FButton(
+                    onPress: _isLoading ? null : loginUser,
+                    prefix: _isLoading
+                        ? const SizedBox(
+                            width: 18,
+                            height: 18,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2.2,
+                              color: Colors.white,
+                            ),
+                          )
+                        : const Icon(
+                            FIcons.logIn,
+                            size: 20,
+                            color: Color(0xFFF2D06B),
+                          ),
+                    child: Text(_isLoading ? 'Memproses...' : 'Masuk'),
+                  ),
+                  const SizedBox(height: 24),
+
+                  // Link Register
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      /// Teddy Animasi
-                      SizedBox(
-                        height: 200,
-                        child: _riveArtboard == null
-                            ? const Center(child: CircularProgressIndicator())
-                            : Rive(artboard: _riveArtboard!),
-                      ),
-                      const SizedBox(height: 20),
-
                       Text(
-                        "MY APPS",
-                        style: GoogleFonts.poppins(
-                          fontSize: 28,
-                          fontWeight: FontWeight.bold,
-                          color: Colors.brown[700],
+                        'Belum punya akun? ',
+                        style: GoogleFonts.plusJakartaSans(
+                          fontSize: 14.5,
+                          color: const Color(0xFF6B7280),
                         ),
                       ),
-                      const SizedBox(height: 5),
-                      Text(
-                        "Masuk untuk melanjutkan",
-                        style: GoogleFonts.poppins(
-                          fontSize: 14,
-                          color: Colors.grey[700],
-                        ),
-                      ),
-                      const SizedBox(height: 25),
-
-                      /// === Input Username ===
-                      TextField(
-                        controller: usernameController,
-                        style: const TextStyle(color: Colors.black87),
+                      GestureDetector(
                         onTap: () {
-                          isFocus?.value = true;
-                          isPrivateField?.value = false;
-                        },
-                        onChanged: (value) {
-                          // Teddy melihat panjang teks yang diketik
-                          numLook?.value = value.length.toDouble();
-                        },
-                        decoration: InputDecoration(
-                          prefixIcon: const Icon(
-                            Icons.person,
-                            color: Colors.brown,
-                          ),
-                          labelText: 'Username',
-                          labelStyle: const TextStyle(color: Colors.brown),
-                          filled: true,
-                          fillColor: Colors.white,
-                          border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(15),
-                          ),
-                          focusedBorder: OutlineInputBorder(
-                            borderSide: const BorderSide(
-                              color: Colors.brown,
-                              width: 2,
-                            ),
-                            borderRadius: BorderRadius.circular(15),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 20),
-
-                      /// === Input Password ===
-                      TextField(
-                        controller: passwordController,
-                        obscureText: _obscurePassword,
-                        onTap: () {
-                          isFocus?.value = false;
-                          isPrivateField?.value = true;
-                        },
-                        onChanged: (value) {
-                          isPrivateField?.value = value.isNotEmpty;
-                        },
-                        decoration: InputDecoration(
-                          prefixIcon: const Icon(
-                            Icons.lock,
-                            color: Colors.brown,
-                          ),
-                          suffixIcon: IconButton(
-                            icon: Icon(
-                              _obscurePassword
-                                  ? Icons.visibility_off
-                                  : Icons.visibility,
-                              color: Colors.brown,
-                            ),
-                            onPressed: () {
-                              setState(() {
-                                _obscurePassword = !_obscurePassword;
-                                isPrivateFieldShow?.value = !_obscurePassword;
-                              });
-                            },
-                          ),
-                          labelText: 'Password',
-                          labelStyle: const TextStyle(color: Colors.brown),
-                          filled: true,
-                          fillColor: Colors.white,
-                          border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(15),
-                          ),
-                          focusedBorder: OutlineInputBorder(
-                            borderSide: const BorderSide(
-                              color: Colors.brown,
-                              width: 2,
-                            ),
-                            borderRadius: BorderRadius.circular(15),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 25),
-
-                      /// === Tombol Login ===
-                      SizedBox(
-                        width: double.infinity,
-                        height: 50,
-                        child: ElevatedButton(
-                          onPressed: _isLoading ? null : loginUser,
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: Colors.brown[700],
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(15),
-                            ),
-                            elevation: 5,
-                          ),
-                          child: _isLoading
-                              ? const CircularProgressIndicator(
-                                  color: Colors.white,
-                                )
-                              : const Text(
-                                  'Login',
-                                  style: TextStyle(
-                                    fontSize: 16,
-                                    color: Colors.white,
-                                    fontWeight: FontWeight.bold,
-                                  ),
-                                ),
-                        ),
-                      ),
-                      const SizedBox(height: 15),
-
-                      /// === Tombol Register ===
-                      TextButton(
-                        onPressed: () {
                           Navigator.push(
                             context,
                             MaterialPageRoute(
@@ -336,23 +221,22 @@ class _LoginScreenState extends State<LoginScreen> {
                           );
                         },
                         child: Text(
-                          'Belum punya akun? Register',
-                          style: GoogleFonts.poppins(
-                            color: Colors.brown[700],
-                            fontWeight: FontWeight.w500,
+                          'Daftar Sekarang',
+                          style: GoogleFonts.plusJakartaSans(
+                            fontSize: 14.5,
+                            fontWeight: FontWeight.w700,
+                            color: const Color(0xFFB7841E),
                           ),
                         ),
                       ),
                     ],
                   ),
-                ),
+                ],
               ),
             ),
           ),
-        ],
+        ),
       ),
     );
   }
 }
-
-

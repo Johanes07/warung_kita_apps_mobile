@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:forui/forui.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:warung_kita/db/database_helper.dart';
 
@@ -6,7 +7,7 @@ class RegisterScreen extends StatefulWidget {
   const RegisterScreen({super.key});
 
   @override
-  _RegisterScreenState createState() => _RegisterScreenState();
+  State<RegisterScreen> createState() => _RegisterScreenState();
 }
 
 class _RegisterScreenState extends State<RegisterScreen> {
@@ -17,6 +18,15 @@ class _RegisterScreenState extends State<RegisterScreen> {
       TextEditingController();
 
   bool _isLoading = false;
+
+  @override
+  void dispose() {
+    nameController.dispose();
+    usernameController.dispose();
+    passwordController.dispose();
+    confirmPasswordController.dispose();
+    super.dispose();
+  }
 
   /// Fungsi register user
   Future<void> registerUser() async {
@@ -30,24 +40,14 @@ class _RegisterScreenState extends State<RegisterScreen> {
         password.isEmpty ||
         confirmPassword.isEmpty) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Semua field wajib diisi!'),
-            backgroundColor: Colors.red,
-          ),
-        );
+        _showSnackBar('Semua field wajib diisi!', Colors.red);
       }
       return;
     }
 
     if (password != confirmPassword) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Password dan konfirmasi tidak cocok!'),
-            backgroundColor: Colors.red,
-          ),
-        );
+        _showSnackBar('Password dan konfirmasi tidak cocok!', Colors.red);
       }
       return;
     }
@@ -71,12 +71,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
           _isLoading = false;
         });
         if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text('Username sudah terdaftar!'),
-              backgroundColor: Colors.orange,
-            ),
-          );
+          _showSnackBar('Username sudah terdaftar!', Colors.orange);
         }
         return;
       }
@@ -93,10 +88,12 @@ class _RegisterScreenState extends State<RegisterScreen> {
       });
 
       if (mounted) {
+        ScaffoldMessenger.of(context).hideCurrentSnackBar();
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
             content: Text('Registrasi Berhasil! Silakan login.'),
             backgroundColor: Colors.green,
+            behavior: SnackBarBehavior.floating,
             duration: Duration(seconds: 2),
           ),
         );
@@ -112,230 +109,191 @@ class _RegisterScreenState extends State<RegisterScreen> {
         _isLoading = false;
       });
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Gagal registrasi: $e'),
-            backgroundColor: Colors.red,
-          ),
-        );
+        _showSnackBar('Gagal registrasi: $e', Colors.red);
       }
     }
+  }
+
+  void _showSnackBar(String message, Color color) {
+    ScaffoldMessenger.of(context).hideCurrentSnackBar();
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(message),
+        backgroundColor: color,
+        behavior: SnackBarBehavior.floating,
+      ),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      body: Stack(
-        children: [
-          /// === Background Image ===
-          Container(
-            decoration: const BoxDecoration(
-              image: DecorationImage(
-                image: AssetImage("assets/images/bgwarung.jpeg"),
-                fit: BoxFit.cover,
-              ),
-            ),
-          ),
-
-          /// === Overlay Transparan Gelap ===
-          Container(color: Colors.black.withOpacity(0.5)),
-
-          /// === Content Register ===
-          Center(
-            child: SingleChildScrollView(
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 30),
-                child: Card(
-                  elevation: 10,
-                  color: Colors.white.withOpacity(0.85),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(20),
-                  ),
-                  child: Padding(
-                    padding: const EdgeInsets.all(25),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        /// Judul
-                        Text(
-                          "Register Akun",
-                          style: GoogleFonts.poppins(
-                            fontSize: 26,
-                            fontWeight: FontWeight.bold,
-                            color: Colors.brown[700],
-                          ),
-                        ),
-                        const SizedBox(height: 5),
-                        Text(
-                          "Buat akun untuk mulai menggunakan Warung Kita",
-                          textAlign: TextAlign.center,
-                          style: GoogleFonts.poppins(
-                            fontSize: 14,
-                            color: Colors.grey[700],
-                          ),
-                        ),
-                        const SizedBox(height: 25),
-
-                        /// Nama Field
-                        TextField(
-                          controller: nameController,
-                          style: const TextStyle(color: Colors.black87),
-                          decoration: InputDecoration(
-                            prefixIcon: const Icon(
-                              Icons.person,
-                              color: Colors.brown,
-                            ),
-                            labelText: 'Nama Lengkap',
-                            labelStyle: const TextStyle(color: Colors.brown),
-                            filled: true,
-                            fillColor: Colors.white,
-                            border: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(15),
-                            ),
-                            focusedBorder: OutlineInputBorder(
-                              borderSide: const BorderSide(
-                                color: Colors.brown,
-                                width: 2,
-                              ),
-                              borderRadius: BorderRadius.circular(15),
-                            ),
-                          ),
-                        ),
-                        const SizedBox(height: 15),
-
-                        /// Username Field
-                        TextField(
-                          controller: usernameController,
-                          style: const TextStyle(color: Colors.black87),
-                          decoration: InputDecoration(
-                            prefixIcon: const Icon(
-                              Icons.person_outline,
-                              color: Colors.brown,
-                            ),
-                            labelText: 'Username',
-                            labelStyle: const TextStyle(color: Colors.brown),
-                            filled: true,
-                            fillColor: Colors.white,
-                            border: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(15),
-                            ),
-                            focusedBorder: OutlineInputBorder(
-                              borderSide: const BorderSide(
-                                color: Colors.brown,
-                                width: 2,
-                              ),
-                              borderRadius: BorderRadius.circular(15),
-                            ),
-                          ),
-                        ),
-                        const SizedBox(height: 15),
-
-                        /// Password Field
-                        TextField(
-                          controller: passwordController,
-                          obscureText: true,
-                          style: const TextStyle(color: Colors.black87),
-                          decoration: InputDecoration(
-                            prefixIcon: const Icon(
-                              Icons.lock,
-                              color: Colors.brown,
-                            ),
-                            labelText: 'Password',
-                            labelStyle: const TextStyle(color: Colors.brown),
-                            filled: true,
-                            fillColor: Colors.white,
-                            border: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(15),
-                            ),
-                            focusedBorder: OutlineInputBorder(
-                              borderSide: const BorderSide(
-                                color: Colors.brown,
-                                width: 2,
-                              ),
-                              borderRadius: BorderRadius.circular(15),
-                            ),
-                          ),
-                        ),
-                        const SizedBox(height: 15),
-
-                        /// Konfirmasi Password Field
-                        TextField(
-                          controller: confirmPasswordController,
-                          obscureText: true,
-                          style: const TextStyle(color: Colors.black87),
-                          decoration: InputDecoration(
-                            prefixIcon: const Icon(
-                              Icons.lock_outline,
-                              color: Colors.brown,
-                            ),
-                            labelText: 'Konfirmasi Password',
-                            labelStyle: const TextStyle(color: Colors.brown),
-                            filled: true,
-                            fillColor: Colors.white,
-                            border: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(15),
-                            ),
-                            focusedBorder: OutlineInputBorder(
-                              borderSide: const BorderSide(
-                                color: Colors.brown,
-                                width: 2,
-                              ),
-                              borderRadius: BorderRadius.circular(15),
-                            ),
-                          ),
-                        ),
-                        const SizedBox(height: 25),
-
-                        /// Tombol Register
-                        SizedBox(
-                          width: double.infinity,
-                          height: 50,
-                          child: ElevatedButton(
-                            onPressed: _isLoading ? null : registerUser,
-                            style: ElevatedButton.styleFrom(
-                              backgroundColor: Colors.brown[700],
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(15),
-                              ),
-                              elevation: 5,
-                            ),
-                            child: _isLoading
-                                ? const CircularProgressIndicator(
-                                    color: Colors.white,
-                                  )
-                                : const Text(
-                                    'Register',
-                                    style: TextStyle(
-                                      fontSize: 16,
-                                      color: Colors.white,
-                                      fontWeight: FontWeight.bold,
-                                    ),
-                                  ),
-                          ),
-                        ),
-
-                        const SizedBox(height: 15),
-
-                        /// Kembali ke Login
-                        TextButton(
-                          onPressed: () =>
-                              Navigator.pushReplacementNamed(context, '/login'),
-                          child: Text(
-                            'Sudah punya akun? Login',
-                            style: GoogleFonts.poppins(
-                              color: Colors.brown[700],
-                              fontWeight: FontWeight.w500,
-                            ),
-                          ),
-                        ),
-                      ],
+      backgroundColor: Colors.white,
+      body: SafeArea(
+        child: Center(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.symmetric(horizontal: 26, vertical: 24),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 420),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  // Logo bersih tanpa lingkaran glow
+                  Center(
+                    child: Image.asset(
+                      'assets/logoapps/LOGOAPPS.png',
+                      width: 72,
+                      height: 72,
+                      fit: BoxFit.contain,
                     ),
                   ),
-                ),
+                  const SizedBox(height: 20),
+
+                  Text(
+                    'Buat Akun Baru',
+                    textAlign: TextAlign.center,
+                    style: GoogleFonts.plusJakartaSans(
+                      fontSize: 28,
+                      fontWeight: FontWeight.w800,
+                      color: const Color(0xFF18181B),
+                      letterSpacing: -0.5,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    'Daftar untuk mulai menggunakan Warung Kita',
+                    textAlign: TextAlign.center,
+                    style: GoogleFonts.plusJakartaSans(
+                      fontSize: 15,
+                      height: 1.45,
+                      color: const Color(0xFF6B7280),
+                    ),
+                  ),
+                  const SizedBox(height: 30),
+
+                  // Form tanpa border card kaku
+                  FTextField(
+                    controller: nameController,
+                    label: const Text('Nama Lengkap'),
+                    hint: 'Masukkan nama lengkap',
+                    textInputAction: TextInputAction.next,
+                    textCapitalization: TextCapitalization.words,
+                    prefixBuilder: (context, style, states) => const Padding(
+                      padding: EdgeInsetsDirectional.only(start: 14, end: 4),
+                      child: Icon(
+                        FIcons.idCard,
+                        size: 20,
+                        color: Color(0xFF6B7280),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+
+                  FTextField(
+                    controller: usernameController,
+                    label: const Text('Username'),
+                    hint: 'Masukkan username',
+                    textInputAction: TextInputAction.next,
+                    prefixBuilder: (context, style, states) => const Padding(
+                      padding: EdgeInsetsDirectional.only(start: 14, end: 4),
+                      child: Icon(
+                        FIcons.user,
+                        size: 20,
+                        color: Color(0xFF6B7280),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+
+                  FTextField.password(
+                    controller: passwordController,
+                    label: const Text('Password'),
+                    hint: 'Buat password',
+                    textInputAction: TextInputAction.next,
+                    prefixBuilder: (context, style, obscure, states) =>
+                        const Padding(
+                      padding: EdgeInsetsDirectional.only(start: 14, end: 4),
+                      child: Icon(
+                        FIcons.lock,
+                        size: 20,
+                        color: Color(0xFF6B7280),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+
+                  FTextField.password(
+                    controller: confirmPasswordController,
+                    label: const Text('Konfirmasi Password'),
+                    hint: 'Ulangi password',
+                    textInputAction: TextInputAction.done,
+                    onSubmit: (_) {
+                      if (!_isLoading) {
+                        registerUser();
+                      }
+                    },
+                    prefixBuilder: (context, style, obscure, states) =>
+                        const Padding(
+                      padding: EdgeInsetsDirectional.only(start: 14, end: 4),
+                      child: Icon(
+                        FIcons.shieldCheck,
+                        size: 20,
+                        color: Color(0xFF6B7280),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 26),
+
+                  FButton(
+                    onPress: _isLoading ? null : registerUser,
+                    prefix: _isLoading
+                        ? const SizedBox(
+                            width: 18,
+                            height: 18,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2.2,
+                              color: Colors.white,
+                            ),
+                          )
+                        : const Icon(
+                            FIcons.userPlus,
+                            size: 20,
+                            color: Color(0xFFF2D06B),
+                          ),
+                    child: Text(_isLoading ? 'Mendaftar...' : 'Register'),
+                  ),
+                  const SizedBox(height: 22),
+
+                  // Link kembali ke Login
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Text(
+                        'Sudah punya akun? ',
+                        style: GoogleFonts.plusJakartaSans(
+                          fontSize: 14.5,
+                          color: const Color(0xFF6B7280),
+                        ),
+                      ),
+                      GestureDetector(
+                        onTap: () =>
+                            Navigator.pushReplacementNamed(context, '/login'),
+                        child: Text(
+                          'Masuk',
+                          style: GoogleFonts.plusJakartaSans(
+                            fontSize: 14.5,
+                            fontWeight: FontWeight.w700,
+                            color: const Color(0xFFB7841E),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
               ),
             ),
           ),
-        ],
+        ),
       ),
     );
   }

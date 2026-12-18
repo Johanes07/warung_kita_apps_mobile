@@ -22,7 +22,6 @@ class _SplashScreenState extends State<SplashScreen>
   late final Animation<Offset> _textSlide;
 
   late final Animation<double> _hoverOffset;
-  late final Animation<double> _glowPulse;
   late final Animation<double> _shimmerPosition;
 
   Timer? _navigationTimer;
@@ -85,14 +84,6 @@ class _SplashScreenState extends State<SplashScreen>
       ),
     );
 
-    // Breathing gold aura di belakang logo
-    _glowPulse = Tween<double>(begin: 0.12, end: 0.26).animate(
-      CurvedAnimation(
-        parent: _hoverController,
-        curve: Curves.easeInOutSine,
-      ),
-    );
-
     // Kilau emas halus pada teks
     _shimmerPosition = Tween<double>(begin: -0.5, end: 1.5).animate(
       CurvedAnimation(
@@ -139,24 +130,14 @@ class _SplashScreenState extends State<SplashScreen>
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: const Color(0xFF121214),
-      body: Container(
-        width: double.infinity,
-        height: double.infinity,
-        decoration: const BoxDecoration(
-          gradient: RadialGradient(
-            center: Alignment(0, -0.1),
-            radius: 1.15,
-            colors: [
-              Color(0xFF1E1E24),
-              Color(0xFF121214),
-            ],
-          ),
-        ),
-        child: SafeArea(
+      body: SafeArea(
+        child: SizedBox(
+          width: double.infinity,
+          height: double.infinity,
           child: Column(
             children: [
               const Spacer(flex: 3),
-              // Logo dengan animasi masuk + hover mengambang + ambient gold aura
+              // Logo dengan animasi masuk + hover mengambang halus
               FadeTransition(
                 opacity: _logoFade,
                 child: ScaleTransition(
@@ -166,27 +147,7 @@ class _SplashScreenState extends State<SplashScreen>
                     builder: (context, child) {
                       return Transform.translate(
                         offset: Offset(0, _hoverOffset.value),
-                        child: Stack(
-                          alignment: Alignment.center,
-                          children: [
-                            Container(
-                              width: 175,
-                              height: 175,
-                              decoration: BoxDecoration(
-                                shape: BoxShape.circle,
-                                boxShadow: [
-                                  BoxShadow(
-                                    color: const Color(0xFFE5BA4C)
-                                        .withValues(alpha: _glowPulse.value),
-                                    blurRadius: 70,
-                                    spreadRadius: 14,
-                                  ),
-                                ],
-                              ),
-                            ),
-                            child!,
-                          ],
-                        ),
+                        child: child,
                       );
                     },
                     child: Image.asset(

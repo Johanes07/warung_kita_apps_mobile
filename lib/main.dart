@@ -1,7 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:forui/forui.dart';
+import 'package:google_fonts/google_fonts.dart';
 import 'package:warung_kita/Screens/Login/loginscreen.dart';
 import 'package:warung_kita/Screens/Register/registerscreen.dart';
 import 'package:warung_kita/Screens/Splash/splashscreen.dart';
+import 'package:warung_kita/theme/forui_theme.dart';
 
 void main() {
   runApp(const MyApp());
@@ -15,8 +18,13 @@ class MyApp extends StatelessWidget {
     return MaterialApp(
       title: 'Warung Kita',
       debugShowCheckedModeBanner: false,
+      builder: (context, child) => FTheme(
+        data: buildWarungKitaTheme(),
+        child: child!,
+      ),
       theme: ThemeData(
-        colorScheme: ColorScheme.fromSeed(seedColor: Colors.deepPurple),
+        colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFFD9A638)),
+        textTheme: GoogleFonts.plusJakartaSansTextTheme(),
       ),
 
       // Halaman awal aplikasi
